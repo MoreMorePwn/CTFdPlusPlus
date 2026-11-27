@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import expedition with context %}
+
+{% block content %}
+  {% call expedition(_("Join Team"), _("Invitation"), _("You have been roped in!"), _("Click the button below to join the team!")) %}
+    {% include "components/errors.html" %}
+
+    <p class="cv-pass__welcome">
+      {% trans %}Welcome to{% endtrans %} <strong>{{ team.name }}</strong>!
+    </p>
+
+    <p>
+      {% trans %}Click the button below to join the team!{% endtrans %}
+      <br>
+      <small class="text-muted">
+        Or <a href="{{ url_for('teams.new') }}">click here</a> if you'd prefer to create your own team.
+      </small>
+    </p>
+
+    {% with form = Forms.teams.TeamInviteJoinForm() %}
+      <form method="POST">
+        {{ form.submit(class="btn btn-primary cv-dig w-100") }}
+        {{ form.nonce() }}
+      </form>
+    {% endwith %}
+  {% endcall %}
+{% endblock %}

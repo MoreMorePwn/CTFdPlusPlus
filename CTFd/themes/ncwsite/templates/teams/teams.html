@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import chamber, empty with context %}
+
+{% block content %}
+  {{ chamber(_("Teams"), bubble=_("Every expedition crew in the cave.")) }}
+
+  <div class="container cv-roster-wrap">
+    {% if q and field %}
+      <p class="cv-roster__query">
+        {% trans %}Searching for teams with <strong>{{ field }}</strong> matching <strong>{{ q }}</strong>{% endtrans %}
+        &middot;
+        {% trans page=teams.page, total=teams.total %}Page {{ page }} of {{ total }} results{% endtrans %}
+      </p>
+    {% endif %}
+
+    {% with form = Forms.teams.PublicTeamSearchForm(field=field, q=q) %}
+      <form method="GET" class="cv-search" role="search">
+        {{ form.field(class="form-select cv-search__field", **{"aria-label": _("Search field")}) }}
+        {{ form.q(class="form-control cv-search__q", placeholder=_("Search for matching teams"), **{"aria-label": _("Search")}) }}
+        <button type="submit" class="btn btn-primary cv-search__go" aria-label="{% trans %}Search{% endtrans %}">
+          <i class="fas fa-search" aria-hidden="true"></i>
+        </button>
+      </form>
+    {% endwith %}
+
+    {% if teams.items %}
+      <ol class="cv-roster" start="{{ (teams.page - 1) * teams.per_page + 1 }}" data-cv-list>
+        {% for team in teams.items %}
+          <li class="cv-slab cv-roster__row">
+            <span class="cv-roster__badge" aria-hidden="true">{{ (teams.page - 1) * teams.per_page + loop.index }}</span>
+            <div class="cv-roster__who">
+              {% if scores_visible() %}
+                <a class="cv-roster__name" href="{{ url_for('teams.public', team_id=team.id) }}">{{ team.name | truncate(50) }}</a>
+              {% else %}
+                <span class="cv-roster__name">{{ team.name | truncate(50) }}</span>
+              {% endif %}
+              {% if team.bracket_id %}<span class="cv-chip">{{ team.bracket.name }}</span>{% endif %}
+              {% if team.oauth_id %}
+                <a href="https://majorleaguecyber.org/t/{{ team.name }}"><span class="cv-chip cv-chip--ember">{% trans %}Official{% endtrans %}</span></a>
+              {% endif %}
+            </div>
+            <span class="cv-roster__aff" {% if team.affiliation and team.affiliation | length > 50 %}title="{{ team.affiliation }}"{% endif %}>
+              {% if team.affiliation %}<i class="fas fa-university" aria-hidden="true"></i> {{ team.affiliation | truncate(50) }}{% endif %}
+            </span>
+            <span class="cv-roster__country">
+              {% if team.country %}<i class="flag-{{ team.country.lower() }}"></i> {{ lookup_country_code(team.country) }}{% endif %}
+            </span>
+            <span class="cv-roster__web">
+              {% if team.website and (team.website.startswith('http://') or team.website.startswith('https://')) %}
+                <a href="{{ team.website }}" target="_blank" rel="noopener" title="{{ team.website }}" aria-label="{% trans %}Website{% endtrans %}">
+                  <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+                </a>
+              {% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      {{ empty(_("No expeditions found"), "think") }}
+    {% endif %}
+
+    {% if teams.pages > 1 %}
+      <div class="text-center page-jumper cv-pager">
+        <div class="page-jumper-label">{% trans %}Page{% endtrans %}</div>
+        <div class="page-jumper-controls">
+          <span class="page-jumper-arrow page-jumper-arrow-prev">
+            {% if teams.page != 1 %}
+              <a href="{{ prev_page }}" aria-label="{% trans %}Previous page{% endtrans %}">&larr;</a>
+            {% endif %}
+          </span>
+
+          <select class="page-select form-select" aria-label="{% trans %}Page{% endtrans %}">
+            {% for page in range(1, teams.pages + 1) %}
+              <option {% if teams.page == page %}selected{% endif %}>{{ page }}</option>
+            {% endfor %}
+          </select>
+
+          <span class="page-jumper-arrow page-jumper-arrow-next">
+            {% if teams.next_num %}
+              <a href="{{ next_page }}" aria-label="{% trans %}Next page{% endtrans %}">&rarr;</a>
+            {% endif %}
+          </span>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {{ Assets.js("assets/js/teams/list.js") }}
+{% endblock %}

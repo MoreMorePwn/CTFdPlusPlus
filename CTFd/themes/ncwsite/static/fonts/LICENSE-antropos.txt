@@ -1,0 +1,9 @@
+Antropos (Baar Antropos Caps)
+Copyright (c) 2002 Lutz Baar <lutz@antropos.org>, Sweden.
+
+The font's own name table labels it "Freefont": the author distributes it free of
+charge. It is the display face of the National Cyber Week website
+(https://ncw.cscbinus.org/), from which this copy was taken unmodified apart from
+re-packaging the TrueType file as WOFF2.
+
+Check the author's terms before reusing the font outside National Cyber Week material.

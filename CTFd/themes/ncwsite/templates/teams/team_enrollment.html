@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import expedition with context %}
+
+{% block content %}
+  {% call expedition(_("Team"), _("Form an expedition"), _("Nobody goes into the cave alone."), _("In order to participate you must either join or create a team.")) %}
+    <p class="cv-pass__welcome">{% trans %}Welcome to{% endtrans %} {{ Configs.ctf_name }}!</p>
+    <p>{% trans %}In order to participate you must either join or create a team.{% endtrans %}</p>
+
+    {% if integrations.mlc() %}
+      <a class="btn btn-primary cv-dig w-100 mb-3" href="{{ url_for('auth.oauth_login') }}">{% trans %}Play with Official Team{% endtrans %}</a>
+      <div class="row g-2">
+        <div class="col-sm-6"><a class="btn btn-secondary w-100" href="{{ url_for('teams.join') }}">{% trans %}Join Unofficial Team{% endtrans %}</a></div>
+        <div class="col-sm-6"><a class="btn btn-secondary w-100" href="{{ url_for('teams.new') }}">{% trans %}Create Unofficial Team{% endtrans %}</a></div>
+      </div>
+    {% else %}
+      <div class="row g-2" data-cv-menu>
+        <div class="col-sm-6"><a class="btn btn-primary cv-dig w-100" data-cv-item href="{{ url_for('teams.join') }}">{% trans %}Join Team{% endtrans %}</a></div>
+        <div class="col-sm-6"><a class="btn btn-secondary w-100" data-cv-item href="{{ url_for('teams.new') }}">{% trans %}Create Team{% endtrans %}</a></div>
+      </div>
+    {% endif %}
+  {% endcall %}
+{% endblock %}

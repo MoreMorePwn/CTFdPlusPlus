@@ -1,0 +1,226 @@
+{#- Shared cave furniture for the NCW site theme.
+
+    Import with context; base.html and every page header read the same route data:
+      cave_static   - URL prefix of this theme's static folder
+      cave_home     - true on the landing page
+      cave_chambers - the main chambers (nav pages) the depth meter shows, in descent order
+      cave_here     - (key, kicker, mascot, depth, chamber index or None) for this request
+-#}
+{%- set cave_static = request.script_root ~ '/themes/ncwsite/static/' -%}
+{%- set cave_ep = request.endpoint or 'error' -%}
+{%- set cave_home = cave_ep == 'views.static_html' and (request.view_args or {}).get('route') == 'index' -%}
+
+{#- Mascot poses: the explorer from ncw.cscbinus.org plus the NCW sticker cast. -#}
+{%- set cave_art = {
+  "explorer": "img/scenes/entrance-mascot.webp",
+  "map": "img/scenes/about-mascot.webp",
+  "lookout": "img/scenes/countdown-mascot.webp",
+  "crown": "img/stickers/crown.webp",
+  "gamer": "img/stickers/gamer.webp",
+  "guide": "img/stickers/guide.webp",
+  "laptop": "img/stickers/laptop.webp",
+  "megaphone": "img/stickers/megaphone.webp",
+  "money": "img/stickers/money.webp",
+  "think": "img/stickers/think.webp",
+  "trophy": "img/stickers/trophy.webp",
+} -%}
+
+{%- set cave_show_scores = Configs.account_visibility != 'admins' and Configs.score_visibility != 'admins' -%}
+{%- set cave_show_accounts = Configs.account_visibility != 'admins' -%}
+{%- set cave_chambers = [("home", _("Entrance"), url_for('views.static_html', route='/'))]
+    + [("challenges", _("Challenges"), url_for('challenges.listing'))]
+    + ([("scoreboard", _("Scoreboard"), url_for('scoreboard.listing'))] if cave_show_scores else [])
+    + ([("users", _("Users"), url_for('users.listing'))] if cave_show_accounts else [])
+    + ([("teams", _("Teams"), url_for('teams.listing'))] if cave_show_accounts and Configs.user_mode == 'teams' else []) -%}
+{%- set cave_depths = [0, 46, 83, 127, 174, 226] -%}
+
+{#- endpoint: (kicker, mascot, depth for pages off the main route) -#}
+{%- set cave_cast = {
+  "challenges.listing": (_("Challenges"), "map", 0),
+  "scoreboard.listing": (_("Prize pool"), "crown", 0),
+  "auth.login": (_("Expedition pass"), "explorer", 12),
+  "auth.register": (_("New explorer"), "explorer", 12),
+  "auth.reset_password": (_("Lost key"), "think", 12),
+  "auth.confirm": (_("Confirmation"), "guide", 12),
+  "auth.oauth_login": (_("Expedition pass"), "explorer", 12),
+  "views.settings": (_("Base camp"), "laptop", 18),
+  "views.notifications": (_("Messages"), "megaphone", 226),
+  "users.listing": (_("Explorers"), "map", 0),
+  "users.private": (_("Your journal"), "lookout", 0),
+  "users.public": (_("Explorer"), "lookout", 0),
+  "teams.listing": (_("Expeditions"), "money", 0),
+  "teams.private": (_("Your expedition"), "trophy", 0),
+  "teams.public": (_("Expedition"), "trophy", 0),
+  "teams.new": (_("Form an expedition"), "megaphone", 20),
+  "teams.join": (_("Join an expedition"), "megaphone", 20),
+  "teams.invite": (_("Invitation"), "megaphone", 20),
+} -%}
+{%- set cave_row = cave_cast.get(cave_ep, (_("Side tunnel"), "map", 18)) -%}
+{%- set cave_section = 'home' if cave_home else cave_ep.split('.')[0] -%}
+{%- set cave_index = namespace(i=None) -%}
+{%- for c in cave_chambers %}{% if c[0] == cave_section %}{% set cave_index.i = loop.index0 %}{% endif %}{% endfor -%}
+{%- set cave_here = (
+  cave_section,
+  _("Entrance") if cave_home else cave_row[0],
+  cave_row[1],
+  cave_depths[cave_index.i] if cave_index.i is not none else cave_row[2],
+  cave_index.i,
+) -%}
+
+{#- Carved title: the JS splits it into falling letters. -#}
+{% macro carved(text, tag="h1", cls="", id=None) -%}
+<{{ tag }} class="cv-carved {{ cls }}" {% if id %}id="{{ id }}"{% endif %} data-cv-carve>{{ text }}</{{ tag }}>
+{%- endmacro %}
+
+{#- Kicker line: "Chamber 02 / 05" on the main route, the page's own label elsewhere. -#}
+{% macro kicker(label=None) -%}
+<p class="cv-kicker">
+  {%- if cave_here[4] is not none -%}
+    {% trans %}Chamber{% endtrans %} {{ '%02d' % (cave_here[4] + 1) }} / {{ '%02d' % (cave_chambers | length) }}
+    <span class="cv-kicker__dot" aria-hidden="true">&middot;</span> {{ label or cave_here[1] }}
+  {%- else -%}
+    {{ label or cave_here[1] }}
+  {%- endif -%}
+</p>
+{%- endmacro %}
+
+{#- Page header: kicker, torn-paper plaque title, the page's mascot and a jagged rock edge. -#}
+{% macro chamber(title, label=None, mascot=None, bubble=None, modifier=None) -%}
+{%- set pose = mascot or cave_here[2] -%}
+<header class="cv-chamber {{ 'cv-chamber--' ~ modifier if modifier }}">
+  <div class="container cv-chamber__inner">
+    <div class="cv-chamber__copy">
+      {{ kicker(label) }}
+      <div class="cv-plaque-wrap">
+        <h1 class="cv-plaque" data-cv-carve>{{ title }}</h1>
+      </div>
+      {%- if caller %}
+        <div class="cv-chamber__extra">{{ caller() }}</div>
+      {%- endif %}
+    </div>
+    {%- if pose %}
+      <div class="cv-chamber__cast" aria-hidden="true">
+        {%- if bubble %}<p class="cv-bubble cv-chamber__bubble">{{ bubble }}</p>{% endif %}
+        <img class="cv-chamber__mascot cv-pose-{{ pose }}" src="{{ cave_static ~ cave_art.get(pose, cave_art['map']) }}" alt="">
+      </div>
+    {%- endif %}
+  </div>
+</header>
+{%- endmacro %}
+
+{#- Auth-style screen: plaque title, side tablets with flavour and the form slab in the middle. -#}
+{% macro expedition(title, label, flavor=None, aside=None) -%}
+<section class="cv-pass">
+  <div class="container">
+    <header class="cv-pass__head">
+      {{ kicker(label) }}
+      <div class="cv-plaque-wrap">
+        <h1 class="cv-plaque" data-cv-carve>{{ title }}</h1>
+      </div>
+    </header>
+    <div class="cv-pass__grid">
+      <aside class="cv-slab cv-pass__note" aria-label="{% trans %}About this page{% endtrans %}">
+        <p class="cv-kicker">{{ Configs.ctf_name }}</p>
+        <h2 class="cv-pass__note-title">{{ flavor or title }}</h2>
+        {% if aside %}<p>{{ aside }}</p>{% endif %}
+        <img class="cv-pass__glyph" src="{{ cave_static }}img/scenes/guide-glow.webp" alt="" aria-hidden="true">
+      </aside>
+      <div class="cv-slab cv-pass__card">
+        {{ caller() }}
+      </div>
+      <div class="cv-pass__cast" aria-hidden="true">
+        <p class="cv-bubble">{{ flavor or title }}</p>
+        <img class="cv-pass__mascot" src="{{ cave_static ~ cave_art.get(cave_here[2], cave_art['explorer']) }}" alt="">
+      </div>
+    </div>
+  </div>
+</section>
+{%- endmacro %}
+
+{#- Error screens: a carved code number and the explorer puzzling over her map. -#}
+{% macro lost(code, headline, detail=None) -%}
+<section class="cv-lost">
+  <div class="container cv-lost__inner">
+    <div class="cv-lost__copy">
+      <p class="cv-kicker">{% trans %}Uncharted tunnel{% endtrans %}</p>
+      <p class="cv-lost__code" data-cv-carve>{{ code }}</p>
+      <div class="cv-plaque-wrap"><h1 class="cv-plaque">{{ headline }}</h1></div>
+      {% if detail %}<p class="cv-lost__detail">{{ detail }}</p>{% endif %}
+      <div class="cv-actions" data-cv-menu>
+        <a class="cv-btn cv-btn--primary" data-cv-item href="{{ url_for('views.static_html', route='/') }}">{% trans %}Back to the surface{% endtrans %}</a>
+        <a class="cv-btn" data-cv-item href="{{ url_for('challenges.listing') }}">{% trans %}Challenges{% endtrans %}</a>
+      </div>
+    </div>
+    <div class="cv-lost__cast" aria-hidden="true">
+      <p class="cv-bubble">{% trans %}Hmm... this tunnel isn't on my map.{% endtrans %}</p>
+      <img class="cv-lost__glyph" src="{{ cave_static }}img/scenes/register-glow.webp" alt="">
+      <img class="cv-lost__mascot" src="{{ cave_static }}img/scenes/about-mascot.webp" alt="">
+    </div>
+  </div>
+</section>
+{%- endmacro %}
+
+{#- Empty state: a quiet line beside a sticker. -#}
+{% macro empty(text, pose="think") -%}
+<div class="cv-empty">
+  <img src="{{ cave_static ~ cave_art.get(pose, cave_art['think']) }}" alt="" aria-hidden="true">
+  <p>{{ text }}</p>
+</div>
+{%- endmacro %}
+
+{#- A lit miner's lantern. Layers, back to front: a halo of light around it, the glass and
+    flame, an emissive glow over the glass (blended with "screen" so it reads as a light that is
+    on), then the iron cage, cap and base. Flat fills only (no SVG ids), so any number of
+    copies can sit in hidden blocks. `modifier` adds a size/placement class. -#}
+{% macro lantern(modifier="") -%}
+<span class="cv-lantern{{ ' ' ~ modifier if modifier }}" aria-hidden="true">
+  <span class="cv-lantern__halo"></span>
+  <span class="cv-lantern__body">
+    <svg class="cv-lantern__back" viewBox="0 0 60 92" focusable="false">
+      <path d="M17 38 H43 C45.2 46 45.2 62 43 70 H17 C14.8 62 14.8 46 17 38 Z" fill="#f0a845"/>
+      <g class="cv-lantern__flame">
+        <path d="M30 44 C35.8 51.8 37.8 57.6 36.6 62 C35.6 66 32.7 67.7 30 67.7 C27.3 67.7 24.4 66 23.4 62 C22.2 57.6 24.2 51.8 30 44 Z" fill="#ff7a1f"/>
+        <path d="M30 49.8 C33.9 55.2 35.1 59.2 34.1 62.4 C33.2 65.1 31.7 66.2 30 66.2 C28.3 66.2 26.8 65.1 25.9 62.4 C24.9 59.2 26.1 55.2 30 49.8 Z" fill="#ffc23d"/>
+        <path d="M30 56 C32 58.9 32.5 61.3 31.8 63.3 C31.4 64.6 30.7 65.2 30 65.2 C29.3 65.2 28.6 64.6 28.2 63.3 C27.5 61.3 28 58.9 30 56 Z" fill="#fffbe6"/>
+      </g>
+    </svg>
+    <span class="cv-lantern__light"></span>
+    <svg class="cv-lantern__front" viewBox="0 0 60 92" focusable="false">
+      <g fill="none" stroke="#2a1d14" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="30" cy="6.5" r="4" stroke-width="2.4"/>
+        <path d="M14 34 C14 6 46 6 46 34" stroke-width="3"/>
+        <path d="M16 31 C17 11.5 43 11.5 44 31" stroke="#b07e48" stroke-width="1" opacity="0.8"/>
+      </g>
+      <g stroke="#2a1d14" stroke-width="2" stroke-linejoin="round">
+        <rect x="24" y="19" width="12" height="8" rx="1.5" fill="#6e4422"/>
+        <path d="M17 34 L21 26 H39 L43 34 Z" fill="#b97a34"/>
+        <rect x="14" y="33" width="32" height="5" rx="2" fill="#7f4f27"/>
+        <path d="M17 38 H43 C45.2 46 45.2 62 43 70 H17 C14.8 62 14.8 46 17 38 Z" fill="none"/>
+      </g>
+      <path d="M22.5 29 H31" stroke="#f0c27c" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M18 37.6 H42" stroke="#ffcf7a" stroke-width="1.2" opacity="0.9"/>
+      <rect x="26.5" y="66.5" width="7" height="3.6" rx="1" fill="#4a2f1b" stroke="#2a1d14" stroke-width="1.4"/>
+      <g stroke="#2a1d14" stroke-width="2" stroke-linecap="round">
+        <path d="M21.5 38.5 C20.6 48 20.6 60 21.5 69.5"/>
+        <path d="M38.5 38.5 C39.4 48 39.4 60 38.5 69.5"/>
+        <path d="M16.3 44 H43.7"/>
+      </g>
+      <path d="M18.9 47 C18.4 53 18.4 59 18.9 65" stroke="#fffaf0" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.9"/>
+      <g stroke="#2a1d14" stroke-width="2" stroke-linejoin="round">
+        <rect x="14" y="70" width="32" height="5" rx="2" fill="#7f4f27"/>
+        <path d="M16 75 H44 L41 83 H19 Z" fill="#b97a34"/>
+      </g>
+      <path d="M17 70.6 H43" stroke="#ffcf7a" stroke-width="1.2" opacity="0.85"/>
+      <path d="M20.5 78 H32" stroke="#f0c27c" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+  </span>
+</span>
+{%- endmacro %}
+
+{#- "Lighting the torches" loader for in-page loading states. -#}
+{% macro loading(text=None) -%}
+<div class="cv-loading" role="status">
+  {{ lantern() }}
+  <span class="cv-loading__text">{{ text or _("Lighting the torches") }}</span>
+</div>
+{%- endmacro %}

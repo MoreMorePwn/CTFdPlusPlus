@@ -1,0 +1,156 @@
+{#- Building blocks for user and team pages ("expedition journals"). Import with context. -#}
+{% from "macros/cave.html" import loading with context %}
+
+{#- Place and score as two prize tiles. -#}
+{% macro tally(place=None, score=None) -%}
+{%- if place or score is not none %}
+<dl class="cv-tally">
+  {%- if place %}
+    <div class="cv-tally__tile cv-tally__tile--place">
+      <dt>{% trans %}Place{% endtrans %}</dt>
+      <dd><span class="cv-gold" data-cv-count>{{ place }}</span></dd>
+    </div>
+  {%- endif %}
+  {%- if score is not none %}
+    <div class="cv-tally__tile cv-tally__tile--score">
+      <dt>{% trans %}Score{% endtrans %}</dt>
+      <dd><span class="cv-gold" data-cv-count>{{ score }}</span><small>{% trans %}pts{% endtrans %}</small></dd>
+    </div>
+  {%- endif %}
+</dl>
+{%- endif %}
+{%- endmacro %}
+
+{#- Chips under the name: official, affiliation, country, bracket, custom fields, website. -#}
+{% macro chips(account, mlc_path) -%}
+<ul class="cv-chips">
+  {%- if account.oauth_id %}
+    <li><a href="https://majorleaguecyber.org/{{ mlc_path }}/{{ account.name }}" class="cv-chip cv-chip--ember">{% trans %}Official{% endtrans %}</a></li>
+  {%- endif %}
+  {%- if account.affiliation %}
+    <li><span class="cv-chip"><i class="fas fa-university" aria-hidden="true"></i> {{ account.affiliation }}</span></li>
+  {%- endif %}
+  {%- if account.country %}
+    <li><span class="cv-chip"><i class="flag-{{ account.country.lower() }}"></i> {{ lookup_country_code(account.country) }}</span></li>
+  {%- endif %}
+  {%- if account.bracket_id %}
+    <li><span class="cv-chip cv-chip--light">{{ account.bracket.name }}</span></li>
+  {%- endif %}
+  {%- for field in account.fields %}
+    <li><span class="cv-chip">{{ field.name }}: {{ field.value }}</span></li>
+  {%- endfor %}
+  {%- if account.website and (account.website.startswith('http://') or account.website.startswith('https://')) %}
+    <li><a class="cv-chip" href="{{ account.website }}" target="_blank" rel="noopener" title="{{ account.website }}"><i class="fas fa-external-link-alt" aria-hidden="true"></i> {% trans %}Website{% endtrans %}</a></li>
+  {%- endif %}
+</ul>
+{%- endmacro %}
+
+{#- Awards as hanging prize tags. -#}
+{% macro award_tags(awards) -%}
+{%- if awards %}
+<section class="cv-section">
+  <h2 class="cv-section__title">{% trans %}Awards{% endtrans %}</h2>
+  <ul class="cv-awards">
+    {%- for award in awards %}
+      <li class="cv-slab cv-award">
+        <i class="award-icon award-{{ award.icon }} fa-2x" aria-hidden="true"></i>
+        <strong class="cv-award__name">{{ award.name }}</strong>
+        {% if award.category %}<span class="cv-award__cat">{{ award.category }}</span>{% endif %}
+        {% if award.description %}<span class="cv-award__desc">{{ award.description }}</span>{% endif %}
+        <span class="cv-gold cv-award__value">{{ award.value }}</span>
+      </li>
+    {%- endfor %}
+  </ul>
+</section>
+{%- endif %}
+{%- endmacro %}
+
+{#- Solves on the site's timeline: a glowing vein with an ember per solve. -#}
+{% macro solve_trail(solves) -%}
+<section class="cv-section">
+  <h2 class="cv-section__title">{% trans %}Solves{% endtrans %}</h2>
+  <ol class="cv-trail" data-cv-trail>
+    <span class="cv-trail__vein" aria-hidden="true"></span>
+    {%- for solve in solves %}
+      <li class="cv-trail__stop {{ 'cv-trail__stop--alt' if loop.index is even }}">
+        <div class="cv-slab cv-trail__card">
+          <a class="cv-trail__name" href="{{ url_for('challenges.listing') }}#{{ solve.challenge.name }}-{{ solve.challenge.id }}">{{ solve.challenge.name }}</a>
+          <span class="cv-trail__cat">{{ solve.challenge.category }}</span>
+          <span class="cv-trail__meta">
+            <span class="cv-gold">+{{ solve.challenge.value }}</span>
+            <span class="solve-time"><span data-time="{{ solve.date | isoformat }}">{{ solve.date }}</span></span>
+          </span>
+        </div>
+        <span class="cv-ember" aria-hidden="true"></span>
+      </li>
+    {%- endfor %}
+  </ol>
+</section>
+{%- endmacro %}
+
+{#- Solve/fail and category bars plus the score graph, driven by core's UserGraphs / TeamGraphs. -#}
+{% macro graphs(component) -%}
+<section class="cv-section cv-stats" x-data="{{ component }}">
+  <h2 class="cv-section__title">{% trans %}Expedition stats{% endtrans %}</h2>
+  <div class="cv-stats__bars">
+    <div class="cv-slab cv-stats__bar">
+      <div class="progress">
+        <div class="progress-bar cv-bar--solve" role="progressbar" :style="{ width: `${getSolvePercentage()}%` }"></div>
+        <div class="progress-bar cv-bar--fail" role="progressbar" :style="{ width: `${getFailPercentage()}%` }"></div>
+      </div>
+      <p class="cv-stats__legend">
+        <span><i class="cv-dot cv-bar--solve"></i><small x-text="`{% trans %}Solves{% endtrans %} (${solves ? getSolvePercentage() : 0}%)`"></small></span>
+        <span><i class="cv-dot cv-bar--fail"></i><small x-text="`{% trans %}Fails{% endtrans %} (${solves ? getFailPercentage() : 0}%)`"></small></span>
+      </p>
+    </div>
+    <div class="cv-slab cv-stats__bar">
+      <div class="progress">
+        <template x-for="category in (solves ? getCategoryBreakdown() : [])" :key="category.name">
+          <div class="progress-bar" role="progressbar" :style="{ width: `${category.percent}%`, 'background-color': category.color }"></div>
+        </template>
+      </div>
+      <p class="cv-stats__legend">
+        <template x-for="category in (solves ? getCategoryBreakdown() : [])" :key="category.name">
+          <span><i class="cv-dot" :style="{ 'background-color': category.color }"></i><small x-text="`${category.name} (${Number(category.percent).toFixed(2)}%)`"></small></span>
+        </template>
+      </p>
+    </div>
+  </div>
+  <div class="cv-slab cv-graph d-none d-md-block">
+    <div id="score-graph" x-ref="scoregraph" class="w-100 d-flex align-items-center">
+      {{ loading() }}
+    </div>
+  </div>
+</section>
+{%- endmacro %}
+
+{#- Member list for team pages. -#}
+{% macro members(team) -%}
+<section class="cv-section">
+  <h2 class="cv-section__title">{% trans %}Members{% endtrans %}</h2>
+  <ol class="cv-roster cv-roster--crew">
+    {%- for member in team.members %}
+      <li class="cv-slab cv-roster__row">
+        <span class="cv-roster__badge" aria-hidden="true">{{ loop.index }}</span>
+        <div class="cv-roster__who">
+          <a class="cv-roster__name" href="{{ url_for('users.public', user_id=member.id) }}">{{ member.name }}</a>
+          {% if member.bracket_id %}<span class="cv-chip">{{ member.bracket.name }}</span>{% endif %}
+          {% if team.captain_id == member.id %}<span class="cv-chip cv-chip--ember"><i class="fas fa-crown" aria-hidden="true"></i> {% trans %}Captain{% endtrans %}</span>{% endif %}
+        </div>
+        <span class="cv-roster__score"><span class="cv-gold">{{ member.score }}</span> <small>{% trans %}pts{% endtrans %}</small></span>
+      </li>
+    {%- endfor %}
+  </ol>
+</section>
+{%- endmacro %}
+
+{#- Chart colours for the profile score graph (merged into core's echarts option). -#}
+{% macro chart_options(name) -%}
+<script>
+  window.{{ name }} = {
+    color: ["#ffb35c", "#ffd25c", "#ff8a3c"],
+    textStyle: { fontFamily: "Quicksand, sans-serif" },
+    title: { textStyle: { fontFamily: "Antropos, Saira Condensed, sans-serif", fontWeight: "normal", color: "#ffb35c" } },
+  };
+</script>
+{%- endmacro %}
