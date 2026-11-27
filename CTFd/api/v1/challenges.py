@@ -39,7 +39,13 @@ from CTFd.schemas.ratings import RatingSchema
 from CTFd.schemas.tags import TagSchema
 from CTFd.utils import config, get_config
 from CTFd.utils import user as current_user
-from CTFd.utils.anti_cheat import get_browser_fingerprint
+from CTFd.utils.anti_cheat import (
+    active_lockout,
+    blocked_challenge_ids,
+    get_browser_fingerprint,
+    is_challenge_blocked,
+    lockout_remaining_seconds,
+)
 from CTFd.utils.anti_cheat import get_user_agent as get_submission_user_agent
 from CTFd.utils.challenge_submissions import (
     validate_challenge_submission_metadata,
@@ -218,6 +224,9 @@ class ChallengeList(Resource):
                 for c in chal_q
                 if c.module_id is None or c.module_id in accessible_modules
             ]
+            blocked = blocked_challenge_ids(user.account_id if user else None)
+            if blocked:
+                chal_q = [c for c in chal_q if c.id not in blocked]
 
         # Iterate through the list of challenges, adding to the object which
         # will be JSONified back to the client
@@ -376,7 +385,10 @@ class Challenge(Resource):
                 Challenges.id == challenge_id,
                 and_(Challenges.state != "hidden", Challenges.state != "locked"),
             ).first_or_404()
-            if not can_access_challenge(chal, get_current_user()):
+            current = get_current_user()
+            if not can_access_challenge(chal, current):
+                abort(404)
+            if current and is_challenge_blocked(current.account_id, chal.id):
                 abort(404)
 
         try:
@@ -763,6 +775,9 @@ class ChallengeAttempt(Resource):
         if not can_access_challenge(challenge, user):
             abort(404)
 
+        if is_challenge_blocked(user.account_id, challenge.id):
+            abort(404)
+
         if challenge.requirements:
             requirements = challenge.requirements.get("prerequisites", [])
             solve_ids = (
@@ -790,6 +805,23 @@ class ChallengeAttempt(Resource):
                 "success": True,
                 "data": {"status": "invalid", "message": invalid_metadata},
             }, 400
+
+        # Anti-cheat flag lockout: too many wrong flags on this challenge
+        lockout = active_lockout(user.account_id, challenge.id)
+        if lockout is not None:
+            return (
+                {
+                    "success": True,
+                    "data": {
+                        "status": "ratelimited",
+                        "message": "Too many wrong flags on this challenge. "
+                        "Try again in {} seconds.".format(
+                            lockout_remaining_seconds(lockout)
+                        ),
+                    },
+                },
+                429,
+            )
 
         # Anti-bruteforce / submitting Flags too quickly
         recent_fails = current_user.get_wrong_submissions_per_delta(user.account_id)

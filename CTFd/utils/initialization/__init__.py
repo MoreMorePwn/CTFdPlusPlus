@@ -441,7 +441,9 @@ def init_request_processors(app):
         response.headers["Cross-Origin-Opener-Policy"] = get_app_config(
             "CROSS_ORIGIN_OPENER_POLICY", default="same-origin-allow-popups"
         )
-        return response
+        from CTFd.utils.anti_cheat import ensure_device_cookie
+
+        return ensure_device_cookie(response)
 
     if application_root != "/":
         app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {application_root: app})

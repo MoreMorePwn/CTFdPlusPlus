@@ -1,7 +1,15 @@
 {% extends "admin/base.html" %}
 
+{% import "admin/anti_cheat_review.html" as review with context %}
+
 {% block stylesheets %}
+{{ review.styles() }}
 <style>
+/* Folded Submission / IP line, only shown when those columns are hidden. */
+.anti-cheat-fit-table .admin-fold {
+	display: none;
+}
+
 @media (min-width: 992px) {
 	.admin-table-container {
 		max-width: none;
@@ -29,8 +37,11 @@
 		word-break: break-word;
 	}
 
+	/* Headers never run into each other: they truncate instead. */
 	.admin-fit-table th {
-		white-space: normal;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.admin-fit-table code,
@@ -40,44 +51,76 @@
 		word-break: break-word;
 	}
 
+	/* Short, fixed-content columns get fixed widths; the rest share what is left. */
 	.admin-fit-table .admin-col-id {
-		width: 4%;
+		width: 3.25rem;
 	}
 
 	.admin-fit-table .admin-col-severity {
-		width: 6%;
+		width: 4.75rem;
 	}
 
 	.admin-fit-table .admin-col-type {
-		width: 11%;
+		width: 12%;
 	}
 
-	.admin-fit-table .admin-col-account {
-		width: 9%;
-	}
-
+	.admin-fit-table .admin-col-account,
 	.admin-fit-table .admin-col-challenge {
 		width: 9%;
 	}
 
 	.admin-fit-table .admin-col-submission {
-		width: 6%;
+		width: 5.5rem;
 	}
 
 	.admin-fit-table .admin-col-ip {
-		width: 9%;
-	}
-
-	.admin-fit-table .admin-col-details {
-		width: 31%;
+		width: 7rem;
 	}
 
 	.admin-fit-table .admin-col-created {
-		width: 10%;
+		width: 7.25rem;
 	}
 
 	.admin-fit-table .admin-col-reviewed {
-		width: 5%;
+		padding-left: 0.25rem;
+		padding-right: 0.25rem;
+		width: 5.25rem;
+	}
+}
+
+/*
+ * Narrow desktops (sidebar + table): fold Submission and IP into Details and
+ * Challenge under the account, so Details keeps a readable width.
+ */
+@media (min-width: 992px) and (max-width: 1365.98px) {
+	.anti-cheat-fit-table .admin-col-submission,
+	.anti-cheat-fit-table .admin-col-ip,
+	.anti-cheat-fit-table .admin-col-challenge {
+		display: none;
+	}
+
+	.anti-cheat-fit-table .admin-fold {
+		display: block;
+	}
+
+	.admin-fit-table .admin-col-id {
+		width: 2.75rem;
+	}
+
+	.admin-fit-table .admin-col-type {
+		width: 15%;
+	}
+
+	.admin-fit-table .admin-col-account {
+		width: 15%;
+	}
+
+	.admin-fit-table .admin-col-created {
+		width: 6.25rem;
+	}
+
+	.admin-fit-table .admin-col-reviewed {
+		width: 4.75rem;
 	}
 }
 </style>
@@ -92,29 +135,30 @@
 </div>
 
 <div class="container-fluid admin-table-container">
+	{% include "admin/anti_cheat_nav.html" %}
 	<div class="row text-center mb-4">
 		<div class="col-md-3 mb-3">
 			<div class="border rounded p-3 h-100">
 				<div class="text-muted">Total Events</div>
-				<h2 class="mb-0">{{ total_count }}</h2>
+				<h2 class="mb-0" data-ac-stat="total">{{ total_count }}</h2>
 			</div>
 		</div>
 		<div class="col-md-3 mb-3">
 			<div class="border rounded p-3 h-100">
 				<div class="text-muted">Open Events</div>
-				<h2 class="mb-0">{{ open_count }}</h2>
+				<h2 class="mb-0" data-ac-stat="open">{{ open_count }}</h2>
 			</div>
 		</div>
 		<div class="col-md-3 mb-3">
 			<div class="border rounded p-3 h-100">
 				<div class="text-muted">Open High</div>
-				<h2 class="mb-0">{{ high_count }}</h2>
+				<h2 class="mb-0" data-ac-stat="high">{{ high_count }}</h2>
 			</div>
 		</div>
 		<div class="col-md-3 mb-3">
 			<div class="border rounded p-3 h-100">
 				<div class="text-muted">Open Medium</div>
-				<h2 class="mb-0">{{ medium_count }}</h2>
+				<h2 class="mb-0" data-ac-stat="medium">{{ medium_count }}</h2>
 			</div>
 		</div>
 	</div>
@@ -171,13 +215,14 @@
 						<th class="admin-col-ip">IP</th>
 						<th class="admin-col-details">Details</th>
 						<th class="text-center admin-col-created">Created</th>
-						<th class="text-center admin-col-reviewed">Reviewed</th>
+						<th class="text-center admin-col-reviewed" title="Reviewed">Reviewed</th>
 					</tr>
 				</thead>
 				<tbody>
+					{% set next_url = request.full_path.rstrip('?') %}
 					{% for event in events.items %}
 					{% set severity_class = {"high": "danger", "medium": "warning", "low": "secondary"}.get(event.severity, "secondary") %}
-					<tr>
+					<tr id="ac-event-{{ event.id }}"{% if event.reviewed %} class="ac-reviewed"{% endif %}>
 						<td class="text-center admin-col-id">{{ event.id }}</td>
 						<td class="admin-col-severity">
 							<span class="badge badge-{{ severity_class }}">{{ event.severity | title }}</span>
@@ -190,6 +235,9 @@
 							<a href="{{ generate_account_url(event.user_id, admin=True) }}">{{ event.user.name }}</a>
 							{% else %}
 							<span class="text-muted">Unknown</span>
+							{% endif %}
+							{% if event.challenge %}
+							<small class="admin-fold"><a href="{{ url_for('admin.challenges_detail', challenge_id=event.challenge_id) }}">{{ event.challenge.name }}</a></small>
 							{% endif %}
 						</td>
 						<td class="admin-col-challenge">
@@ -221,27 +269,19 @@
 							{% if event.user_agent %}
 							<small class="text-muted d-block">{{ event.user_agent | truncate(100, True) }}</small>
 							{% endif %}
+							{% if event.submission_id or event.ip %}
+							<small class="text-muted admin-fold">
+								{% if event.submission_id %}<a href="{{ url_for('admin.submissions_listing', field='id', q=event.submission_id) }}">#{{ event.submission_id }}</a>{% endif %}
+								{% if event.submission_id and event.ip %}&middot;{% endif %}
+								{% if event.ip %}<code>{{ event.ip }}</code>{% endif %}
+							</small>
+							{% endif %}
 						</td>
 						<td class="text-center admin-col-created">
 							<span data-time="{{ event.created | isoformat }}"></span>
 						</td>
-						<td class="text-center admin-col-reviewed">
-							<form method="POST" action="{{ url_for('admin.anti_cheat_review', event_id=event.id) }}" class="m-0 anti-cheat-review-form">
-								<input type="hidden" name="nonce" value="{{ Session.nonce }}">
-								<input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
-								<input type="hidden" name="reviewed" value="{{ 'false' if event.reviewed else 'true' }}">
-								<button
-									type="submit"
-									class="btn btn-sm {{ 'btn-success' if event.reviewed else 'btn-outline-secondary' }}"
-									aria-label="{{ 'Mark open' if event.reviewed else 'Mark reviewed' }}"
-								>
-									{% if event.reviewed %}
-									<i class="fas fa-check"></i>
-									{% else %}
-									<i class="far fa-square"></i>
-									{% endif %}
-								</button>
-							</form>
+						<td class="admin-col-reviewed ac-review-cell">
+							{{ review.toggle(event, next_url) }}
 						</td>
 					</tr>
 					{% endfor %}
@@ -275,33 +315,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-(() => {
-	const scrollKey = "ctfd:anti-cheat:scroll-y";
-
-	const restoreScroll = () => {
-		const savedScroll = sessionStorage.getItem(scrollKey);
-		if (savedScroll === null) {
-			return;
-		}
-
-		sessionStorage.removeItem(scrollKey);
-		window.requestAnimationFrame(() => {
-			window.scrollTo(0, Number.parseInt(savedScroll, 10) || 0);
-		});
-	};
-
-	if (document.readyState === "loading") {
-		document.addEventListener("DOMContentLoaded", restoreScroll);
-	} else {
-		restoreScroll();
-	}
-
-	document.addEventListener("submit", event => {
-		if (event.target.matches(".anti-cheat-review-form")) {
-			sessionStorage.setItem(scrollKey, String(window.scrollY));
-		}
-	}, true);
-})();
-</script>
+{{ review.script() }}
 {% endblock %}

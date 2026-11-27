@@ -122,8 +122,9 @@ def test_anti_cheat_detects_reuse_and_missing_activity():
             assert "solver_file_reuse" in event_types
             assert "solve_without_open" in event_types
             assert "solve_without_download" in event_types
-            assert "shared_submission_ip" in event_types
-            assert "shared_user_agent" in event_types
             assert "shared_browser_fingerprint" in event_types
+            # Shared IPs and User-Agents are too common to be signals.
+            assert "shared_submission_ip" not in event_types
+            assert "shared_user_agent" not in event_types
     finally:
         destroy_ctfd(app)

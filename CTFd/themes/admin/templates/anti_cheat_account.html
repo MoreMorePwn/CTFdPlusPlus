@@ -1,0 +1,168 @@
+{% extends "admin/base.html" %}
+
+{% import "admin/anti_cheat_review.html" as review with context %}
+
+{% block stylesheets %}
+{{ review.styles() }}
+<style>
+.ac-account-events {
+	font-size: 0.9rem;
+}
+
+.ac-account-events th,
+.ac-account-events td {
+	overflow-wrap: anywhere;
+	vertical-align: middle;
+}
+
+.ac-account-events th {
+	white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+	.ac-account-events {
+		table-layout: fixed;
+	}
+
+	.ac-account-events .ac-col-severity { width: 5rem; }
+	.ac-account-events .ac-col-type { width: 16%; }
+	.ac-account-events .ac-col-player { width: 11%; }
+	.ac-account-events .ac-col-challenge { width: 13%; }
+	.ac-account-events .ac-col-created { width: 8.5rem; }
+	.ac-account-events .ac-col-reviewed { width: 5.25rem; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="jumbotron">
+	<div class="container">
+		<h1>{{ account.name }}</h1>
+		<p class="mb-0">
+			<a href="{{ generate_account_url(account.id, admin=True) }}">Open in CTFd</a>
+			{% if teams_mode %}
+			&middot; Members:
+			{% for m in members %}<a href="{{ url_for('admin.users_detail', user_id=m.id) }}">{{ m.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+			{% endif %}
+		</p>
+	</div>
+</div>
+
+<div class="container">
+	{% include "admin/anti_cheat_nav.html" %}
+
+	<div class="mb-4">
+		{% for type, count in counts %}
+		<a class="badge badge-light border p-2 mr-1 mb-1" href="#events">{{ type | replace("_", " ") | title }} &times;{{ count }}</a>
+		{% else %}
+		<span class="text-muted">No anti-cheat events for this {{ get_mode_as_word() }}.</span>
+		{% endfor %}
+	</div>
+
+	<h4>Active lockouts <small class="text-muted">({{ lockouts | length }})</small></h4>
+	{% if lockouts %}
+	<table class="table table-sm border mb-4">
+		<thead><tr><th>Challenge</th><th>Details</th><th>Remaining</th><th></th></tr></thead>
+		<tbody>
+		{% for e in lockouts %}
+		<tr>
+			<td>{{ challenge_names.get(e.challenge_id, e.challenge_id) }}</td>
+			<td>{{ e.details }}</td>
+			<td>{{ lockout_remaining(e) }}s</td>
+			<td class="text-right">
+				<form method="POST" class="m-0">
+					<input type="hidden" name="nonce" value="{{ Session.nonce }}">
+					<input type="hidden" name="action" value="lift-lockout">
+					<input type="hidden" name="event_id" value="{{ e.id }}">
+					<button class="btn btn-sm btn-outline-secondary">Lift</button>
+				</form>
+			</td>
+		</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	{% else %}
+	<p class="text-muted">Not locked out of any challenge.</p>
+	{% endif %}
+
+	<h4>Blocked challenges <small class="text-muted">({{ blocks | length }})</small></h4>
+	<p class="text-muted small">A blocked challenge disappears from this {{ get_mode_as_word() }}'s board and its submissions are refused, e.g. after revoking a solve for flag sharing.</p>
+	{% if blocks %}
+	<table class="table table-sm border">
+		<tbody>
+		{% for b in blocks %}
+		<tr>
+			<td>{{ challenge_names.get(b.challenge_id, b.challenge_id) }}</td>
+			<td class="text-muted">{{ b.note }}</td>
+			<td class="text-right">
+				<form method="POST" class="m-0">
+					<input type="hidden" name="nonce" value="{{ Session.nonce }}">
+					<input type="hidden" name="action" value="unblock">
+					<input type="hidden" name="challenge_id" value="{{ b.challenge_id }}">
+					<button class="btn btn-sm btn-outline-secondary">Unblock</button>
+				</form>
+			</td>
+		</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	{% endif %}
+	<form method="POST" class="form-inline mb-5">
+		<input type="hidden" name="nonce" value="{{ Session.nonce }}">
+		<input type="hidden" name="action" value="block">
+		<select name="challenge_id" class="form-control custom-select mr-2 mb-2">
+			{% for c in challenges %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+		</select>
+		<input name="note" class="form-control mr-2 mb-2" placeholder="Reason (optional)">
+		<button class="btn btn-danger mb-2">Block challenge</button>
+	</form>
+
+	<h4>Fast solves <small class="text-muted">({{ bursts | length }})</small></h4>
+	{% if bursts %}
+	<table class="table table-sm border mb-5">
+		<thead><tr><th>Player</th><th>Window</th><th>Solves</th><th>Challenges</th></tr></thead>
+		<tbody>
+		{% for b in bursts %}
+		<tr>
+			<td>{% for m in members if m.id == b.user_id %}{{ m.name }}{% endfor %}</td>
+			<td><span data-time="{{ b.start | isoformat }}"></span></td>
+			<td><span class="badge badge-warning">{{ b.solves | length }} in {{ b.seconds }}s</span></td>
+			<td>{% for s in b.solves %}{{ challenge_names.get(s.challenge_id, s.challenge_id) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+		</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	{% else %}
+	<p class="text-muted mb-5">No solve bursts.</p>
+	{% endif %}
+
+	<h4 id="events">Events <small class="text-muted">(<span data-ac-account-stat="open" data-ac-account="{{ account.id }}">{{ open_count }}</span> open of <span data-ac-account-stat="total" data-ac-account="{{ account.id }}">{{ total_count }}</span>{% if total_count > events | length %}, latest {{ events | length }} shown{% endif %})</small></h4>
+	<table class="table table-sm table-striped border ac-account-events">
+		<thead><tr><th class="ac-col-severity">Severity</th><th class="ac-col-type">Type</th><th class="ac-col-player">Player</th><th class="ac-col-challenge">Challenge</th><th class="ac-col-details">Details</th><th class="ac-col-created">Created</th><th class="ac-col-reviewed text-center">Reviewed</th></tr></thead>
+		<tbody>
+		{% set next_url = request.full_path.rstrip('?') %}
+		{% for event in events %}
+		{% set severity_class = {"high": "danger", "medium": "warning", "low": "secondary"}.get(event.severity, "secondary") %}
+		<tr id="ac-event-{{ event.id }}"{% if event.reviewed %} class="ac-reviewed"{% endif %}>
+			<td><span class="badge badge-{{ severity_class }}">{{ event.severity | title }}</span></td>
+			<td>{{ event.type | replace("_", " ") | title }}</td>
+			<td>{{ event.user.name if event.user else "" }}</td>
+			<td>{{ challenge_names.get(event.challenge_id, "") }}</td>
+			<td>
+				{{ event.details }}
+				{% if event.ip %}<small class="text-muted d-block">IP {{ event.ip }}</small>{% endif %}
+			</td>
+			<td><span data-time="{{ event.created | isoformat }}"></span></td>
+			<td class="ac-review-cell">
+				{{ review.toggle(event, next_url) }}
+			</td>
+		</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ review.script() }}
+{% endblock %}

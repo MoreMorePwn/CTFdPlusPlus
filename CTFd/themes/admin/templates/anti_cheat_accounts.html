@@ -1,0 +1,75 @@
+{% extends "admin/base.html" %}
+
+{% block stylesheets %}
+<style>
+.ac-accounts th,
+.ac-accounts td {
+	vertical-align: middle;
+}
+
+.ac-accounts tr.ac-clear > td {
+	color: #6c757d;
+}
+
+.ac-accounts .ac-type-reviewed {
+	opacity: 0.5;
+	text-decoration: line-through;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="jumbotron">
+	<div class="container">
+		<h1>Anti-Cheat</h1>
+		<p class="mb-0">{{ get_mode_as_word(plural=True, capitalize=True) }} ranked by open (unreviewed) signals: high &times;5, medium &times;2, low &times;1. Reviewed events no longer count.</p>
+	</div>
+</div>
+
+<div class="container">
+	{% include "admin/anti_cheat_nav.html" %}
+
+	{% if accounts %}
+	<table class="table table-striped border ac-accounts">
+		<thead>
+			<tr>
+				<th>#</th>
+				<th>{{ get_mode_as_word(capitalize=True) }}</th>
+				<th class="text-center">Score</th>
+				<th class="text-center">High</th>
+				<th class="text-center">Medium</th>
+				<th class="text-center">Low</th>
+				<th class="text-center">Open</th>
+				<th>Signals</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for a in accounts %}
+			<tr{% if not a.open %} class="ac-clear"{% endif %}>
+				<td>{{ loop.index }}</td>
+				<td><a href="{{ url_for('admin.anti_cheat_account', account_id=a.id) }}"><strong>{{ a.name }}</strong></a></td>
+				<td class="text-center">{% if a.score %}<strong>{{ a.score }}</strong>{% else %}0{% endif %}</td>
+				<td class="text-center">{% if a.high %}<span class="badge badge-danger">{{ a.high }}</span>{% else %}0{% endif %}</td>
+				<td class="text-center">{% if a.medium %}<span class="badge badge-warning">{{ a.medium }}</span>{% else %}0{% endif %}</td>
+				<td class="text-center">{{ a.low }}</td>
+				<td class="text-center">
+					{% if a.open %}<strong>{{ a.open }}</strong>{% else %}<span class="badge badge-success">All reviewed</span>{% endif %}
+					{% if a.reviewed %}<small class="text-muted d-block">{{ a.reviewed }} reviewed</small>{% endif %}
+				</td>
+				<td>
+					{% for t in a.types %}
+					<span class="badge badge-light border">{{ t | replace("_", " ") }}</span>
+					{% endfor %}
+					{% for t in a.reviewed_types %}
+					<span class="badge badge-light border ac-type-reviewed" title="Reviewed">{{ t | replace("_", " ") }}</span>
+					{% endfor %}
+				</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+	{% else %}
+	<p class="text-muted text-center py-5">No anti-cheat events yet.</p>
+	{% endif %}
+</div>
+{% endblock %}

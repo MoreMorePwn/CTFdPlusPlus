@@ -1,0 +1,202 @@
+{#
+	Shared "Reviewed" toggle for the anti-cheat admin pages.
+
+	With JS the form is sent with fetch (Accept: application/json) and the
+	button, row and counters update in place, so the page never reloads or
+	scrolls. Without JS it is a plain POST that redirects back to `next_url`.
+#}
+
+{% macro styles() -%}
+<style>
+.ac-review-cell {
+	text-align: center;
+	white-space: nowrap;
+}
+
+.ac-review-form {
+	display: flex;
+	justify-content: center;
+	margin: 0;
+}
+
+/* One fixed footprint for both states, so toggling never resizes the cell. */
+.ac-review-toggle {
+	align-items: center;
+	background: transparent;
+	border: 0;
+	border-radius: 0.3rem;
+	color: #6c757d;
+	cursor: pointer;
+	display: inline-flex;
+	flex: none;
+	font-size: 1.4rem;
+	height: 2rem;
+	justify-content: center;
+	line-height: 1;
+	padding: 0;
+	transition: background-color 0.15s ease, color 0.15s ease;
+	width: 2rem;
+}
+
+.ac-review-toggle i {
+	text-align: center;
+	width: 1em;
+}
+
+.ac-review-toggle:hover {
+	background-color: rgba(0, 0, 0, 0.06);
+	color: #343a40;
+}
+
+.ac-review-toggle.is-reviewed {
+	color: #28a745;
+}
+
+.ac-review-toggle.is-reviewed:hover {
+	color: #1e7e34;
+}
+
+.ac-review-toggle:focus {
+	outline: none;
+}
+
+.ac-review-toggle:focus-visible {
+	box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.4);
+}
+
+.ac-review-toggle[aria-busy="true"] {
+	opacity: 0.5;
+	pointer-events: none;
+}
+
+tr.ac-reviewed > td:not(.ac-review-cell) {
+	opacity: 0.55;
+}
+</style>
+{%- endmacro %}
+
+{% macro toggle(event, next_url) -%}
+{% set label = "Reviewed, click to reopen" if event.reviewed else "Not reviewed, click to mark reviewed" %}
+<form method="POST" action="{{ url_for('admin.anti_cheat_review', event_id=event.id) }}" class="ac-review-form">
+	<input type="hidden" name="nonce" value="{{ Session.nonce }}">
+	<input type="hidden" name="next" value="{{ next_url }}">
+	<input type="hidden" name="reviewed" value="{{ 'false' if event.reviewed else 'true' }}">
+	<button
+		type="submit"
+		class="ac-review-toggle{{ ' is-reviewed' if event.reviewed }}"
+		aria-pressed="{{ 'true' if event.reviewed else 'false' }}"
+		aria-label="{{ label }}"
+		title="{{ label }}"
+	>
+		<i class="{{ 'fa-solid fa-square-check' if event.reviewed else 'fa-regular fa-square-minus' }}" aria-hidden="true"></i>
+	</button>
+</form>
+{%- endmacro %}
+
+{% macro script() -%}
+<script>
+(() => {
+	const scrollKey = "ctfd:anti-cheat:scroll-y";
+
+	// Only used when the in-place request failed and the form was submitted
+	// the classic way: bring the admin back to where they were.
+	const restoreScroll = () => {
+		let saved = null;
+		try {
+			saved = sessionStorage.getItem(scrollKey);
+			sessionStorage.removeItem(scrollKey);
+		} catch (error) {
+			return;
+		}
+		if (saved !== null) {
+			window.requestAnimationFrame(() => window.scrollTo(0, Number.parseInt(saved, 10) || 0));
+		}
+	};
+
+	if (document.readyState === "loading") {
+		document.addEventListener("DOMContentLoaded", restoreScroll);
+	} else {
+		restoreScroll();
+	}
+
+	const setText = (selector, value) => {
+		document.querySelectorAll(selector).forEach(element => {
+			element.textContent = String(value);
+		});
+	};
+
+	const render = (form, reviewed) => {
+		const button = form.querySelector(".ac-review-toggle");
+		const icon = button.querySelector("i");
+		const label = reviewed ? "Reviewed, click to reopen" : "Not reviewed, click to mark reviewed";
+
+		form.querySelector("input[name=reviewed]").value = reviewed ? "false" : "true";
+		button.classList.toggle("is-reviewed", reviewed);
+		button.setAttribute("aria-pressed", String(reviewed));
+		button.setAttribute("aria-label", label);
+		button.title = label;
+		icon.className = reviewed ? "fa-solid fa-square-check" : "fa-regular fa-square-minus";
+
+		const row = form.closest("tr");
+		if (row) {
+			row.classList.toggle("ac-reviewed", reviewed);
+		}
+	};
+
+	const fallback = form => {
+		try {
+			sessionStorage.setItem(scrollKey, String(window.scrollY));
+		} catch (error) {
+			// Storage blocked: the redirect still lands on the row's anchor.
+		}
+		HTMLFormElement.prototype.submit.call(form);
+	};
+
+	document.addEventListener("submit", async event => {
+		const form = event.target;
+		if (!(form instanceof HTMLFormElement) || !form.matches(".ac-review-form")) {
+			return;
+		}
+		event.preventDefault();
+
+		const button = form.querySelector(".ac-review-toggle");
+		if (button.getAttribute("aria-busy") === "true") {
+			return;
+		}
+		button.setAttribute("aria-busy", "true");
+
+		let payload;
+		try {
+			const response = await fetch(form.action, {
+				method: "POST",
+				body: new FormData(form),
+				credentials: "same-origin",
+				headers: { Accept: "application/json" },
+			});
+			if (!response.ok) {
+				throw new Error(`HTTP ${response.status}`);
+			}
+			payload = await response.json();
+			if (!payload || !payload.success) {
+				throw new Error("Unexpected response");
+			}
+		} catch (error) {
+			button.removeAttribute("aria-busy");
+			fallback(form);
+			return;
+		}
+		button.removeAttribute("aria-busy");
+
+		const data = payload.data;
+		render(form, data.reviewed);
+		Object.entries(data.stats || {}).forEach(([name, value]) => {
+			setText(`[data-ac-stat="${name}"]`, value);
+		});
+		if (data.account) {
+			setText(`[data-ac-account-stat="open"][data-ac-account="${data.account.id}"]`, data.account.open);
+			setText(`[data-ac-account-stat="total"][data-ac-account="${data.account.id}"]`, data.account.total);
+		}
+	});
+})();
+</script>
+{%- endmacro %}

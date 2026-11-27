@@ -1,0 +1,15 @@
+{% set ac_tabs = [
+	("admin.anti_cheat", "Events", "fas fa-list"),
+	("admin.anti_cheat_accounts", get_mode_as_word(plural=True, capitalize=True), "fas fa-users"),
+	("admin.anti_cheat_fast_solves", "Fast solves", "fas fa-bolt"),
+	("admin.anti_cheat_settings", "Honeypots & settings", "fas fa-cog"),
+] %}
+<ul class="nav nav-pills mb-4">
+	{% for endpoint, label, icon in ac_tabs %}
+	<li class="nav-item">
+		<a class="nav-link {% if request.endpoint == endpoint or (endpoint == 'admin.anti_cheat_accounts' and request.endpoint == 'admin.anti_cheat_account') %}active{% endif %}" href="{{ url_for(endpoint) }}">
+			<i class="{{ icon }}" aria-hidden="true"></i> {{ label }}
+		</a>
+	</li>
+	{% endfor %}
+</ul>

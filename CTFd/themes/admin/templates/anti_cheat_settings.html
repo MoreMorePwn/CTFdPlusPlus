@@ -1,0 +1,151 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="jumbotron">
+	<div class="container">
+		<h1>Anti-Cheat</h1>
+		<p class="mb-0">Honeypot flags, unique-flag challenges, lockouts and fast-solve limits</p>
+	</div>
+</div>
+
+<div class="container">
+	{% include "admin/anti_cheat_nav.html" %}
+
+	<h3 id="honeypots">Honeypot flags</h3>
+	<p class="text-muted">
+		Plant a decoy flag where a legitimate solver would never take it from: an HTML comment, a string in a binary,
+		hidden text in a challenge description that AI agents read. Anyone who submits it is recorded as a
+		<span class="badge badge-danger">high</span> event and only sees the usual "incorrect".
+		A decoy must never be a valid flag.
+	</p>
+	<form method="POST" class="form-row align-items-end mb-3">
+		<input type="hidden" name="nonce" value="{{ Session.nonce }}">
+		<input type="hidden" name="action" value="honeypot-add">
+		<div class="col-md-4 mb-2"><input name="flag" class="form-control" placeholder="NCW{decoy_...}" required></div>
+		<div class="col-md-3 mb-2">
+			<select name="challenge_id" class="form-control custom-select">
+				<option value="">Any challenge</option>
+				{% for c in challenges %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+			</select>
+		</div>
+		<div class="col-md-3 mb-2"><input name="note" class="form-control" placeholder="Where it is planted"></div>
+		<div class="col-md-2 mb-2"><button class="btn btn-primary btn-block">Add</button></div>
+	</form>
+	{% if honeypots %}
+	<table class="table table-sm border">
+		<thead><tr><th>Decoy flag</th><th>Challenge</th><th>Planted</th><th></th></tr></thead>
+		<tbody>
+		{% for h in honeypots %}
+		<tr>
+			<td><code>{{ h.flag }}</code></td>
+			<td>{{ challenge_names.get(h.challenge_id, "Any challenge") }}</td>
+			<td class="text-muted">{{ h.note }}</td>
+			<td class="text-right">
+				<form method="POST" class="m-0">
+					<input type="hidden" name="nonce" value="{{ Session.nonce }}">
+					<input type="hidden" name="action" value="honeypot-remove">
+					<input type="hidden" name="id" value="{{ h.id }}">
+					<button class="btn btn-sm btn-outline-danger">Remove</button>
+				</form>
+			</td>
+		</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	{% endif %}
+	<h5 class="mt-4">Hits <small class="text-muted">({{ honeypot_hits | length }})</small></h5>
+	{% if honeypot_hits %}
+	<table class="table table-sm border">
+		<thead><tr><th>Time</th><th>{{ get_mode_as_word(capitalize=True) }}</th><th>Player</th><th>Challenge</th><th>Details</th></tr></thead>
+		<tbody>
+		{% for e in honeypot_hits %}
+		<tr class="table-danger">
+			<td><span data-time="{{ e.created | isoformat }}"></span></td>
+			<td>{% set aid = e.team_id if e.team_id else e.user_id %}<a href="{{ url_for('admin.anti_cheat_account', account_id=aid) }}">{{ e.team.name if e.team else (e.user.name if e.user else aid) }}</a></td>
+			<td>{{ e.user.name if e.user else "" }}</td>
+			<td>{{ challenge_names.get(e.challenge_id, "") }}</td>
+			<td>{{ e.details }}</td>
+		</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	{% else %}
+	<p class="text-muted">No honeypot flag submitted yet.</p>
+	{% endif %}
+
+	<hr class="my-5">
+
+	<h3 id="unique-flags">Unique-flag challenges</h3>
+	<p class="text-muted">
+		Tick challenges where every {{ get_mode_as_word() }} gets a different flag: an instancer, or a remote service that prints
+		a per-connection suffix accepted by a regex flag (e.g. <code>NCW\{name_[0-9a-f]{16}\}</code>). Submitting a flag another
+		{{ get_mode_as_word() }} already solved with is a <span class="badge badge-danger">high</span> flag-sharing event.
+	</p>
+	<form method="POST">
+		<input type="hidden" name="nonce" value="{{ Session.nonce }}">
+		<input type="hidden" name="action" value="unique-flags">
+		<div class="row">
+			{% for c in challenges %}
+			<div class="col-md-4">
+				<div class="custom-control custom-checkbox">
+					<input type="checkbox" class="custom-control-input" id="uf-{{ c.id }}" name="challenge_id" value="{{ c.id }}" {% if c.id in unique_flags %}checked{% endif %}>
+					<label class="custom-control-label" for="uf-{{ c.id }}">{{ c.name }} <small class="text-muted">{{ c.category }}</small></label>
+				</div>
+			</div>
+			{% endfor %}
+		</div>
+		<button class="btn btn-primary mt-3">Save unique-flag challenges</button>
+	</form>
+
+	<hr class="my-5">
+
+	<h3 id="lockout">Flag brute-force lockout</h3>
+	<p class="text-muted">
+		On top of CTFd's per-minute limit, a {{ get_mode_as_word() }} that submits too many wrong flags on one challenge is locked
+		out of it for a while. Lift a lockout early from the {{ get_mode_as_word() }}'s page, or by marking its event reviewed.
+	</p>
+	<form method="POST" class="form-inline">
+		<input type="hidden" name="nonce" value="{{ Session.nonce }}">
+		<input type="hidden" name="action" value="lockout">
+		<div class="custom-control custom-switch mr-3 mb-2">
+			<input type="checkbox" class="custom-control-input" id="lockout-enabled" name="enabled" {% if lockout_enabled %}checked{% endif %}>
+			<label class="custom-control-label" for="lockout-enabled">Enabled</label>
+		</div>
+		<span class="mr-2 mb-2">Lock after</span>
+		<input type="number" min="5" name="threshold" value="{{ lockout.threshold }}" class="form-control mr-2 mb-2" style="width:6rem">
+		<span class="mr-2 mb-2">wrong flags within</span>
+		<input type="number" min="30" name="window" value="{{ lockout.window }}" class="form-control mr-2 mb-2" style="width:6rem">
+		<span class="mr-2 mb-2">s, for</span>
+		<input type="number" min="30" name="duration" value="{{ lockout.duration }}" class="form-control mr-2 mb-2" style="width:6rem">
+		<span class="mr-3 mb-2">s.</span>
+		<button class="btn btn-primary mb-2">Save</button>
+	</form>
+
+	<hr class="my-5">
+
+	<h3 id="fast-solves">Fast solves</h3>
+	<form method="POST">
+		<input type="hidden" name="nonce" value="{{ Session.nonce }}">
+		<input type="hidden" name="action" value="fast-solves">
+		<div class="form-inline mb-3">
+			<span class="mr-2">Flag</span>
+			<input type="number" min="2" name="count" value="{{ fast.count }}" class="form-control mr-2" style="width:5rem">
+			<span class="mr-2">solves within</span>
+			<input type="number" min="10" name="seconds" value="{{ fast.seconds }}" class="form-control mr-2" style="width:6rem">
+			<span>seconds.</span>
+		</div>
+		<p class="text-muted mb-2">Ignore challenges meant to be instant (also skipped by the fast-after-open signal):</p>
+		<div class="row">
+			{% for c in challenges %}
+			<div class="col-md-4">
+				<div class="custom-control custom-checkbox">
+					<input type="checkbox" class="custom-control-input" id="fs-{{ c.id }}" name="ignored" value="{{ c.id }}" {% if c.id in fast.ignored %}checked{% endif %}>
+					<label class="custom-control-label" for="fs-{{ c.id }}">{{ c.name }}</label>
+				</div>
+			</div>
+			{% endfor %}
+		</div>
+		<button class="btn btn-primary mt-3 mb-5">Save fast-solve settings</button>
+	</form>
+</div>
+{% endblock %}
