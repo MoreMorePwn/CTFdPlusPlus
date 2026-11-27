@@ -348,7 +348,9 @@ class UserPrivate(Resource):
         # Therefore a user requesting their private data should be able to get their own current score
         # However place is not something that a user can ascertain on their own so it is always gated behind freeze time
         response["place"] = user.place
-        response["score"] = user.get_score(admin=True)
+        response["score"] = user.get_score(
+            admin=True, public_values=is_admin() is False
+        )
 
         return {"success": True, "data": response}
 

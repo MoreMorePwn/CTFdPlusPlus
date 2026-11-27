@@ -147,6 +147,9 @@ def clear_standings():
     )
 
     # Clear out the bulk standings functions
+    from CTFd.utils.challenge_values import _frozen_challenge_values
+
+    cache.delete_memoized(_frozen_challenge_values)
     cache.delete_memoized(get_standings)
     cache.delete_memoized(get_team_standings)
     cache.delete_memoized(get_user_standings)
@@ -188,6 +191,9 @@ def clear_challenges():
         get_submissions_for_user_id_for_challenge_id,
     )
 
+    from CTFd.utils.challenge_values import _frozen_challenge_values
+
+    cache.delete_memoized(_frozen_challenge_values)
     cache.delete_memoized(get_all_challenges)
     cache.delete_memoized(get_solves_for_challenge_id)
     cache.delete_memoized(get_submissions_for_user_id_for_challenge_id)

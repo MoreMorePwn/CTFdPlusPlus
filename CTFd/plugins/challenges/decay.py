@@ -21,8 +21,10 @@ def get_solve_count(challenge):
     return solve_count
 
 
-def linear(challenge):
-    solve_count = get_solve_count(challenge)
+def linear(challenge, solve_count=None):
+    # Callers may pass a solve count, e.g. the count before a scoreboard freeze
+    if solve_count is None:
+        solve_count = get_solve_count(challenge)
 
     # If the solve count is 0 we shouldn't manipulate the solve count to
     # let the math update back to normal
@@ -40,8 +42,10 @@ def linear(challenge):
     return value
 
 
-def logarithmic(challenge):
-    solve_count = get_solve_count(challenge)
+def logarithmic(challenge, solve_count=None):
+    # Callers may pass a solve count, e.g. the count before a scoreboard freeze
+    if solve_count is None:
+        solve_count = get_solve_count(challenge)
 
     # If the solve count is 0 we shouldn't manipulate the solve count to
     # let the math update back to normal

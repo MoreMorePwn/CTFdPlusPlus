@@ -80,7 +80,7 @@ class SolveSocialShare(object):
         # Challenge information
         challenge_id = challenge.id
         challenge_name = challenge.name
-        challenge_value = challenge.value
+        challenge_value = challenge.public_value
         solves_count = get_solve_counts_for_challenges(challenge_id=challenge_id)
         solve_count = solves_count.get(challenge_id, 0)
 
@@ -156,7 +156,7 @@ class SolveSocialShare(object):
         # Challenge information
         challenge_id = challenge.id
         challenge_name = challenge.name
-        challenge_value = challenge.value
+        challenge_value = challenge.public_value
         solves_count = get_solve_counts_for_challenges(challenge_id=challenge_id)
         solve_count = solves_count.get(challenge_id, 0)
         solve_count_word = str(solve_count) + pluralize(

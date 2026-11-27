@@ -3,6 +3,7 @@ from collections import defaultdict
 from CTFd.cache import cache
 from CTFd.models import Awards, Solves
 from CTFd.utils import get_config
+from CTFd.utils.challenge_values import get_frozen_challenge_values
 from CTFd.utils.dates import isoformat, unix_time_to_utc
 from CTFd.utils.modes import generate_account_url
 from CTFd.utils.scores import get_standings
@@ -28,6 +29,9 @@ def get_scoreboard_detail(count, bracket_id=None):
     solves = solves.all()
     awards = awards.all()
 
+    # Public values: dynamic challenges keep their value from the freeze time
+    frozen_values = get_frozen_challenge_values()
+
     # Build a mapping of accounts to their solves and awards
     solves_mapper = defaultdict(list)
     for solve in solves:
@@ -37,7 +41,7 @@ def get_scoreboard_detail(count, bracket_id=None):
                 "account_id": solve.account_id,
                 "team_id": solve.team_id,
                 "user_id": solve.user_id,
-                "value": solve.challenge.value,
+                "value": frozen_values.get(solve.challenge_id, solve.challenge.value),
                 "date": isoformat(solve.date),
             }
         )

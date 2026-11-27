@@ -250,6 +250,13 @@ class Challenges(db.Model):
     }
 
     @property
+    def public_value(self):
+        """Value shown to non-admins; stays at the freeze-time value during a freeze."""
+        from CTFd.utils.challenge_values import get_public_challenge_value
+
+        return get_public_challenge_value(self)
+
+    @property
     def byline(self):
         from CTFd.utils.config.pages import build_markdown
         from CTFd.utils.helpers import markup
@@ -666,8 +673,21 @@ class Users(db.Model):
         return awards.all()
 
     @cache.memoize()
-    def get_score(self, admin=False):
-        score = db.func.sum(Challenges.value).label("score")
+    def get_score(self, admin=False, public_values=None):
+        """
+        :param admin: include solves and awards made after the freeze
+        :param public_values: value challenges at their freeze-time (public) value.
+            Defaults to ``not admin``.
+        """
+        if public_values is None:
+            public_values = not admin
+        if public_values:
+            from CTFd.utils.challenge_values import challenge_value_column
+
+            challenge_value = challenge_value_column(admin=False)
+        else:
+            challenge_value = Challenges.value
+        score = db.func.sum(challenge_value).label("score")
         user = (
             db.session.query(Solves.user_id, score)
             .join(Users, Solves.user_id == Users.id)
@@ -954,10 +974,10 @@ class Teams(db.Model):
         return awards.all()
 
     @cache.memoize()
-    def get_score(self, admin=False):
+    def get_score(self, admin=False, public_values=None):
         score = 0
         for member in self.members:
-            score += member.get_score(admin=admin)
+            score += member.get_score(admin=admin, public_values=public_values)
         return score
 
     @cache.memoize()

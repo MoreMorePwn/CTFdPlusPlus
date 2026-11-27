@@ -52,6 +52,10 @@ from CTFd.utils.challenges import (
     get_solve_ids_for_user_id,
     get_solves_for_challenge_id,
 )
+from CTFd.utils.challenge_values import (
+    get_public_challenge_value,
+    public_challenge_view,
+)
 from CTFd.utils.config.visibility import (
     accounts_visible,
     challenges_visible,
@@ -420,7 +424,9 @@ class Challenge(Resource):
                                     "id": chal.id,
                                     "type": "hidden",
                                     "name": chal.name,
-                                    "value": chal.value,
+                                    "value": get_public_challenge_value(
+                                        chal, admin=is_admin()
+                                    ),
                                     "logic": None,
                                     "solves": None,
                                     "solved_by_me": False,
@@ -499,6 +505,8 @@ class Challenge(Resource):
                 hints.append({"id": hint.id, "cost": hint.cost, "title": hint.title})
 
         response = chal_class.read(challenge=chal)
+        # During a freeze non-admins see the value from the freeze time
+        response["value"] = get_public_challenge_value(chal, admin=is_admin())
 
         # Get list of solve_ids for current user
         if authed():
@@ -604,7 +612,7 @@ class Challenge(Resource):
             ratings=rating_info,
             max_attempts=chal.max_attempts,
             attempts=attempts,
-            challenge=chal,
+            challenge=public_challenge_view(chal, admin=is_admin()),
         )
 
         if (

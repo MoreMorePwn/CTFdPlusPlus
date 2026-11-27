@@ -3,6 +3,7 @@ from sqlalchemy.sql.expression import union_all
 from CTFd.cache import cache
 from CTFd.models import Awards, Brackets, Challenges, Solves, Teams, Users, db
 from CTFd.utils import get_config
+from CTFd.utils.challenge_values import challenge_value_column
 from CTFd.utils.dates import unix_time_to_utc
 from CTFd.utils.modes import get_model
 
@@ -19,17 +20,19 @@ def get_standings(count=None, bracket_id=None, admin=False, fields=None):
     """
     if fields is None:
         fields = []
+    # Frozen (pre-freeze) values for the public, live values for admins
+    challenge_value = challenge_value_column(admin=admin)
     Model = get_model()
 
     scores = (
         db.session.query(
             Solves.account_id.label("account_id"),
-            db.func.sum(Challenges.value).label("score"),
+            db.func.sum(challenge_value).label("score"),
             db.func.max(Solves.id).label("id"),
             db.func.max(Solves.date).label("date"),
         )
         .join(Challenges)
-        .filter(Challenges.value != 0)
+        .filter(challenge_value != 0)
         .group_by(Solves.account_id)
     )
 
@@ -138,15 +141,17 @@ def get_standings(count=None, bracket_id=None, admin=False, fields=None):
 def get_team_standings(count=None, bracket_id=None, admin=False, fields=None):
     if fields is None:
         fields = []
+    # Frozen (pre-freeze) values for the public, live values for admins
+    challenge_value = challenge_value_column(admin=admin)
     scores = (
         db.session.query(
             Solves.team_id.label("team_id"),
-            db.func.sum(Challenges.value).label("score"),
+            db.func.sum(challenge_value).label("score"),
             db.func.max(Solves.id).label("id"),
             db.func.max(Solves.date).label("date"),
         )
         .join(Challenges)
-        .filter(Challenges.value != 0)
+        .filter(challenge_value != 0)
         .group_by(Solves.team_id)
     )
 
@@ -237,15 +242,17 @@ def get_team_standings(count=None, bracket_id=None, admin=False, fields=None):
 def get_user_standings(count=None, bracket_id=None, admin=False, fields=None):
     if fields is None:
         fields = []
+    # Frozen (pre-freeze) values for the public, live values for admins
+    challenge_value = challenge_value_column(admin=admin)
     scores = (
         db.session.query(
             Solves.user_id.label("user_id"),
-            db.func.sum(Challenges.value).label("score"),
+            db.func.sum(challenge_value).label("score"),
             db.func.max(Solves.id).label("id"),
             db.func.max(Solves.date).label("date"),
         )
         .join(Challenges)
-        .filter(Challenges.value != 0)
+        .filter(challenge_value != 0)
         .group_by(Solves.user_id)
     )
 

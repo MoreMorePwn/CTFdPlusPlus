@@ -577,7 +577,29 @@ def send_webhook(webhook_url, payload):
     return response
 
 
-def dispatch_announcement(webhook_url, template_text, context, solve=None):
+def solve_is_after_freeze(solve):
+    """True when the solve happened at or after the scoreboard freeze time."""
+    freeze = get_config("freeze")
+    if not freeze:
+        return False
+    try:
+        freeze_time = datetime.datetime.utcfromtimestamp(int(freeze))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return False
+    solve_date = getattr(solve, "date", None) or datetime.datetime.utcnow()
+    if solve_date.tzinfo is not None:
+        solve_date = solve_date.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+    return solve_date >= freeze_time
+
+
+FREEZE_SUPPRESSED_ERROR = (
+    "Not sent: the scoreboard is frozen. Resend manually after the freeze if needed."
+)
+
+
+def dispatch_announcement(
+    webhook_url, template_text, context, solve=None, suppress_reason=None
+):
     template, error = validate_announcer_template(template_text)
 
     if error:
@@ -594,6 +616,19 @@ def dispatch_announcement(webhook_url, template_text, context, solve=None):
     payload = render_template_value(deepcopy(template), context)
     payload = prune_empty_values(payload)
     payload["allowed_mentions"] = {"parse": []}
+
+    if suppress_reason:
+        # Keep the rendered payload so an admin can resend it once it is safe
+        return log_announcement(
+            solve=solve,
+            event_type=context["event_type"],
+            title=context["title"],
+            account_name=context["account_name"],
+            payload=payload,
+            success=False,
+            error=suppress_reason,
+            challenge_name=context.get("challenge_name"),
+        )
 
     try:
         response = send_webhook(webhook_url, payload)
@@ -694,7 +729,18 @@ def announce_solve(solve):
 
     template_text = settings.get("template")
     context = build_announcement_context(solve, event_type, rank, settings)
-    return dispatch_announcement(webhook_url, template_text, context, solve=solve)
+
+    # Solves after the freeze must not be announced: a first blood or solve
+    # message would reveal results the frozen scoreboard hides. They are
+    # dropped (logged as not sent), not queued for later.
+    suppress_reason = FREEZE_SUPPRESSED_ERROR if solve_is_after_freeze(solve) else None
+    return dispatch_announcement(
+        webhook_url,
+        template_text,
+        context,
+        solve=solve,
+        suppress_reason=suppress_reason,
+    )
 
 
 def send_test_announcements(data=None):

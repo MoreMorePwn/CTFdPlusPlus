@@ -9,6 +9,40 @@
 		</div>
 	</div>
 	<div class="container">
+		<div class="card bg-body-tertiary mb-4" x-data="browserNotifications" id="browser-notifications">
+			<div class="card-body d-flex flex-wrap align-items-center gap-3">
+				<div class="flex-grow-1">
+					<h5 class="card-title mb-1">
+						<i class="fas fa-bell me-1"></i> {% trans %}Browser notifications{% endtrans %}
+					</h5>
+					<p class="card-text text-muted mb-0" x-show="status === 'disabled'" style="display: none;">
+						{% trans %}Get a notification from your browser when the organizers post an update, even when this tab is in the background.{% endtrans %}
+					</p>
+					<p class="card-text text-success mb-0" x-show="status === 'enabled'" style="display: none;">
+						{% trans %}On. Updates from the organizers will appear as browser notifications.{% endtrans %}
+					</p>
+					<p class="card-text text-muted mb-0" x-show="status === 'denied'" style="display: none;">
+						{% trans %}Notifications are blocked for this site. Allow them in your browser's site settings to turn this on.{% endtrans %}
+					</p>
+					<p class="card-text text-muted mb-0" x-show="status === 'unsupported'" style="display: none;">
+						{% trans %}This browser does not support notifications. Updates will still appear on this page.{% endtrans %}
+					</p>
+					<p class="card-text text-muted mb-0" x-show="status === 'insecure'" style="display: none;">
+						{% trans %}Browser notifications need the site to be served over HTTPS. Updates will still appear on this page.{% endtrans %}
+					</p>
+				</div>
+				<button type="button" class="btn" style="display: none;"
+					x-show="available"
+					:class="enabled ? 'btn-outline-secondary' : 'btn-primary'"
+					:disabled="busy"
+					:aria-pressed="enabled.toString()"
+					@click="toggle()">
+					<span x-show="!enabled">{% trans %}Turn on{% endtrans %}</span>
+					<span x-show="enabled" style="display: none;">{% trans %}Turn off{% endtrans %}</span>
+				</button>
+			</div>
+		</div>
+
 		{% if not notifications %}
 		<h2 class="text-center">
 			{% trans %}There are no notifications yet{% endtrans %}

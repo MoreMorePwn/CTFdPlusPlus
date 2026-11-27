@@ -1508,6 +1508,25 @@ body.p5 .p5-card.challenge-solved { background: var(--p5-red); border-color: var
 .p5-chat__title { margin: 0 0 0.35rem; font-size: 1.5rem; }
 .p5-chat__text p:last-child { margin-bottom: 0; }
 .p5-chat__time { display: block; margin-top: 0.5rem; font-family: var(--p5-display); letter-spacing: 0.1em; opacity: 0.7; }
+/* Browser notification opt-in, a black calling card above the chat. */
+.p5-push {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-bottom: 2.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--p5-black);
+  color: #fff;
+  border: 3px solid var(--p5-white);
+  box-shadow: 7px 7px 0 var(--p5-red);
+  transform: rotate(0.4deg);
+}
+.p5-push__copy { flex: 1 1 18rem; min-width: 0; }
+.p5-push__title { margin: 0 0 0.25rem; font-family: var(--p5-display); font-size: 1.4rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.p5-push__text { margin: 0; opacity: 0.85; }
+.p5-push__text--on { color: var(--p5-cyan); opacity: 1; }
+.p5-push__toggle { flex: 0 0 auto; }
 
 /* =============================================================== errors === */
 .p5-lost {

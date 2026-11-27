@@ -306,7 +306,9 @@ class TeamPrivate(Resource):
         # Therefore a team requesting their private data should be able to get their own current score
         # However place is not something that a team can ascertain on their own so it is always gated behind freeze time
         response.data["place"] = team.place
-        response.data["score"] = team.get_score(admin=True)
+        response.data["score"] = team.get_score(
+            admin=True, public_values=is_admin() is False
+        )
         return {"success": True, "data": response.data}
 
     @authed_only

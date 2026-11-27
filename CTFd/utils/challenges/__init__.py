@@ -36,7 +36,14 @@ Rating = namedtuple("Rating", ["up", "down", "count"])
 
 @cache.memoize(timeout=60)
 def get_all_challenges(admin=False, field=None, q=None, **query_args):
+    from CTFd.utils.challenge_values import (
+        challenge_value_column,
+        get_frozen_challenge_values,
+    )
+
     filters = build_model_filters(model=Challenges, query=q, field=field)
+    # During a freeze the public sees (and is sorted by) pre-freeze values
+    frozen_values = {} if admin else get_frozen_challenge_values()
     chal_q = Challenges.query
     # Admins can see hidden and locked challenges in the admin view
     if admin is False:
@@ -55,7 +62,7 @@ def get_all_challenges(admin=False, field=None, q=None, **query_args):
                 Challenges.position == 0
             ).asc(),  # Position of 0 should go to the end/bottom
             Challenges.position.asc(),  # Ordered challenges should go first
-            Challenges.value,
+            challenge_value_column(admin=admin),
             Challenges.id,
         )
     )
@@ -67,7 +74,7 @@ def get_all_challenges(admin=False, field=None, q=None, **query_args):
             id=c.id,
             type=c.type,
             name=c.name,
-            value=c.value,
+            value=frozen_values.get(c.id, c.value),
             category=c.category,
             tags=tag_schema.dump(c.tags).data,
             requirements=c.requirements,

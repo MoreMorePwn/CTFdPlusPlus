@@ -351,7 +351,8 @@ def private():
     awards = team.get_awards()
 
     place = team.place
-    score = team.get_score(admin=True)
+    # Own score includes post-freeze solves, valued at the public (freeze-time) value
+    score = team.get_score(admin=True, public_values=True)
 
     if config.is_scoreboard_frozen():
         infos.append("Scoreboard has been frozen")

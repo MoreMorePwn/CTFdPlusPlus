@@ -57,7 +57,8 @@ Bespoke layouts:
 - challenge board (target list) and challenge dialogue
 - scoreboard podium
 - login, register, reset password and confirm ("infiltration")
-- notifications (in-game chat)
+- notifications (in-game chat), with an opt-in toggle for native browser
+  notifications (from core's `browserNotifications` component)
 - error pages
 
 Core templates that are not overridden (profiles, teams, settings, team join

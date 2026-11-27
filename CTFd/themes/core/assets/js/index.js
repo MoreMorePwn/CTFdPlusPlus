@@ -14,6 +14,7 @@ import collapse from "./utils/collapse";
 import eventAlerts from "./utils/notifications/alerts";
 import eventToasts from "./utils/notifications/toasts";
 import eventRead from "./utils/notifications/read";
+import browserNotifications from "./utils/notifications/browser";
 import ticketPendingAlerts from "./utils/tickets/pending";
 
 import "./components/language";
@@ -157,6 +158,7 @@ installReliableEventSound();
   eventRead();
   eventAlerts();
   eventToasts();
+  browserNotifications();
   ticketPendingAlerts();
 })();
 

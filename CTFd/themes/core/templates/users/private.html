@@ -68,7 +68,7 @@
         </h2>
         <h2 class="text-center">
           {% if account %}
-            {{ account.get_score(admin=True) }} <small>points</small>
+            {{ account.get_score(admin=True, public_values=True) }} <small>points</small>
           {% endif %}
         </h2>
       </div>
@@ -136,7 +136,7 @@
                   </a>
                 </td>
                 <td class="d-none d-md-block d-lg-block">{{ solve.challenge.category }}</td>
-                <td>{{ solve.challenge.value }}</td>
+                <td>{{ solve.challenge.public_value }}</td>
                 <td class="solve-time">
                   <span data-time="{{ solve.date | isoformat }}"></span>
                 </td>

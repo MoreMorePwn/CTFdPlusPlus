@@ -1,4 +1,4 @@
-from marshmallow import fields
+from marshmallow import fields, post_dump
 
 from CTFd.models import Submissions, ma
 from CTFd.schemas.challenges import ChallengeSchema
@@ -54,6 +54,8 @@ class SubmissionSchema(ma.ModelSchema):
     }
 
     def __init__(self, view=None, *args, **kwargs):
+        # Non-admin views show challenge values as they were at freeze time
+        self._public_values = view in ("user", "self")
         if view:
             if isinstance(view, string_types):
                 kwargs["only"] = self.views[view]
@@ -65,3 +67,12 @@ class SubmissionSchema(ma.ModelSchema):
                 kwargs["only"] = view
 
         super(SubmissionSchema, self).__init__(*args, **kwargs)
+
+    @post_dump(pass_many=True)
+    def apply_public_challenge_values(self, data, many):
+        if not self._public_values:
+            return data
+        from CTFd.utils.challenge_values import apply_public_values
+
+        apply_public_values(data if many else [data])
+        return data
