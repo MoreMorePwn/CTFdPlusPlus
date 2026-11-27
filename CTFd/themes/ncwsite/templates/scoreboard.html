@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import cave_static, chamber, loading with context %}
+
+{% block content %}
+  {{ chamber(_("Scoreboard"), bubble=_("Three chests, three champions.")) }}
+
+  <div class="container cv-rank-wrap">
+    {% include "components/errors.html" %}
+
+    <div id="scoreboard" class="cv-rank" x-data="ScoreboardList">
+      <template x-if="brackets.length && standings.length">
+        <nav class="cv-brackets" data-cv-menu>
+          <button type="button" data-cv-item :class="{'cv-brackets__item': true, 'active': !activeBracket}" @click="activeBracket=null">{% trans %}All{% endtrans %}</button>
+          <template x-for="bracket in brackets">
+            <button type="button" data-cv-item :class="{'cv-brackets__item': true, 'active': activeBracket == bracket.id}" x-text="bracket.name" @click="activeBracket=bracket.id"></button>
+          </template>
+        </nav>
+      </template>
+
+      <div x-show="standings.length">
+        {#- Prize-pool podium: silver, gold, bronze chests. Everyone keeps their real place number. -#}
+        <ol class="cv-podium" aria-label="{% trans %}Top three{% endtrans %}">
+          <template x-for="(standing, index) in standings.filter(i => activeBracket ? i.bracket_id==activeBracket : true).slice(0, 3)" :key="standing.account_id + '-' + index">
+            <li class="cv-podium__slot" :class="'cv-podium__slot--' + (index + 1)">
+              <img class="cv-podium__chest" :src="{{ (cave_static ~ 'img/scenes/chest-') | tojson | forceescape }} + (index + 1) + '.webp'" alt="">
+              <span class="cv-podium__place" x-text="{{ [_('1st place'), _('2nd place'), _('3rd place')] | tojson | forceescape }}[index]"></span>
+              <a class="cv-podium__name" :href="standing.account_url" x-text="standing.name"></a>
+              <span class="cv-podium__score"><span x-text="standing.score" data-cv-count></span> <small>{% trans %}pts{% endtrans %}</small></span>
+              <template x-if="standing.bracket_name">
+                <span class="cv-chip" x-text="standing.bracket_name"></span>
+              </template>
+            </li>
+          </template>
+        </ol>
+      </div>
+
+      <div class="cv-slab cv-graph">
+        <p class="cv-kicker">{% trans %}Depth over time{% endtrans %}</p>
+        <div id="score-graph" class="align-items-center" :class="{'d-flex': show, 'd-none': !show}" x-data="ScoreboardDetail" x-ref="scoregraph" @bracket-change.window="activeBracket=$event.detail; update();">
+          <div class="col-md-12 text-center">
+            {{ loading() }}
+          </div>
+        </div>
+      </div>
+
+      <div x-show="standings.length">
+        <table class="table cv-table align-middle">
+          <thead>
+          <tr>
+            <th style="width: 10px">{% trans %}Place{% endtrans %}</th>
+            <th class="text-start ps-3">{{ get_mode_as_word(capitalize=True) }}</th>
+            <th class="text-end">{% trans %}Score{% endtrans %}</th>
+          </tr>
+          </thead>
+
+          <tbody>
+            <template x-for="(standing, index) in standings.filter(i => activeBracket ? i.bracket_id==activeBracket : true)">
+              <tr :class="index < 3 ? 'cv-table__top cv-table__top--' + (index + 1) : ''">
+                <th scope="row" class="text-center cv-table__place" x-text="index + 1"></th>
+                <td class="text-start">
+                  <a :href="standing.account_url" x-text="standing.name"></a>
+                  <template x-if="standing.bracket_name">
+                    <span class="cv-chip ms-2" x-text="standing.bracket_name"></span>
+                  </template>
+                </td>
+                <td class="text-end cv-table__score" x-text="standing.score"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+
+      <div x-show="! standings.length">
+        <p class="cv-empty-line">{% trans %}The chests are still sealed. Scoreboard is empty.{% endtrans %}</p>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    {#- Merged into core's echarts option: ember palette and the site's type. -#}
+    (function () {
+      var light = document.documentElement.getAttribute("data-bs-theme") === "light";
+      var ink = light ? "#2a1d14" : "#f1e9cf";
+      window.scoreboardChartOptions = {
+        color: ["#ffd25c", "#ff8a3c", "#f1e9cf", "#e05a3f", "#7fd1c7", "#c98a2e", "#b58cff", "#9fd36b", "#d8dde2", "#ff5a7a"],
+        textStyle: { fontFamily: "Quicksand, sans-serif", color: ink },
+        title: { textStyle: { fontFamily: "Antropos, Saira Condensed, sans-serif", fontSize: 22, fontWeight: "normal", color: light ? "#a3321f" : "#ffb35c" } },
+        legend: { textStyle: { color: ink } },
+      };
+    })();
+  </script>
+  {{ Assets.js("assets/js/scoreboard.js") }}
+{% endblock %}

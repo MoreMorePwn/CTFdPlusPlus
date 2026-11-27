@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import chamber, empty with context %}
+{% from "macros/journal.html" import tally, chips, award_tags, solve_trail, graphs, members, chart_options with context %}
+
+{% block content %}
+  {% call chamber(team.name, modifier="journal") %}
+    <span id="team-id" data-ctfd-team-id="{{ team.id }}" hidden></span>
+    {{ chips(team, "t") }}
+    {#- Public page hiding is done at the route level. -#}
+    {{ tally(place if scores_visible() and place else None, score if score else None) }}
+  {% endcall %}
+
+  <div class="container cv-journal">
+    {% include "components/errors.html" %}
+
+    {{ members(team) }}
+
+    {% if solves or awards %}
+      {{ award_tags(awards) }}
+      {{ solve_trail(solves) }}
+      {{ graphs("TeamGraphs") }}
+    {% else %}
+      {{ empty(_("No solves yet"), "think") }}
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+      window.TEAM = {{ {
+         'type': 'team',
+         'id': team.id,
+         'name': team.name,
+         'account_id': team.id,
+      } | tojson }};
+  </script>
+  {{ chart_options("teamScoreGraphChartOptions") }}
+  {{ Assets.js("assets/js/teams/public.js") }}
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import lost with context %}
+
+{% block content %}
+  {{ lost("403", error or _("Forbidden"), _("This passage is sealed for now.")) }}
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import chamber, empty with context %}
+{% from "macros/journal.html" import tally, chips, award_tags, solve_trail, graphs, chart_options with context %}
+
+{% block content %}
+  {% call chamber(user.name, modifier="journal") %}
+    {% if user.team_id %}
+      <a class="cv-chamber__team" href="{{ url_for('teams.public', team_id=user.team_id) }}">
+        <i class="fas fa-users" aria-hidden="true"></i> {{ user.team.name }}
+      </a>
+    {% endif %}
+    {{ chips(user, "u") }}
+    {{ tally(account.place if account.place else None, account.score if account.place else None) }}
+  {% endcall %}
+
+  <div class="container cv-journal">
+    {% include "components/errors.html" %}
+
+    {% set solves = user.solves %}
+    {% set awards = user.awards %}
+    {% if solves or awards %}
+      {{ award_tags(awards) }}
+      {{ solve_trail(solves) }}
+      {{ graphs("UserGraphs") }}
+    {% else %}
+      {{ empty(_("No solves yet"), "think") }}
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+      window.USER = {{ {
+      'type': 'user',
+      'id': user.id,
+      'name': user.name,
+      'account_id': user.id,
+    } | tojson }};
+  </script>
+  {{ chart_options("userScoreGraphChartOptions") }}
+  {{ Assets.js("assets/js/users/public.js") }}
+{% endblock %}

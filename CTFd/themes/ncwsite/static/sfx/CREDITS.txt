@@ -1,0 +1,23 @@
+Sound effects in this folder
+============================
+
+All files here are edited versions of public-domain recordings released under
+Creative Commons Zero (CC0 1.0):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+No attribution is required. The authors ask for an optional credit, given here:
+
+  Sound effects by Kenney (www.kenney.nl):
+    Impact Sounds   https://kenney.nl/assets/impact-sounds
+    RPG Audio       https://kenney.nl/assets/rpg-audio
+    Casino Audio    https://kenney.nl/assets/casino-audio
+    Music Jingles   https://kenney.nl/assets/music-jingles
+
+  "Scrapes" by AntumDeluge (originally made for Stendhal)
+    https://opengameart.org/content/scrapes
+
+  "Moving Boulder" by themightyglider
+    https://opengameart.org/node/115137
+    derived from CC0 Freesound clips by IDLauncher (513236) and magnuswaker (522099)
+
+See README.md for which source each file comes from.

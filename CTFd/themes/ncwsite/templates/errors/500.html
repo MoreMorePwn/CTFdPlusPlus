@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import lost with context %}
+
+{% block content %}
+  {{ lost("500", _("Internal Server Error"), error or _("A cave-in! Something broke on our side.")) }}
+{% endblock %}

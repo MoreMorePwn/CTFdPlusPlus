@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import cave_static, cave_home, chamber with context %}
+
+{% block content %}
+{% if cave_home %}
+  {#- Landing: the cave entrance from ncw.cscbinus.org, then the countdown painted on the fire chamber's wall. -#}
+  <section class="cv-entrance" aria-labelledby="cv-title-name">
+    <div class="cv-entrance__art" aria-hidden="true">
+      <div class="cv-entrance__frame">
+        <img class="cv-entrance__bg" src="{{ cave_static }}img/scenes/entrance-bg.webp" alt="" draggable="false">
+        <span class="cv-entrance__glow"></span>
+      </div>
+    </div>
+    {#- The cave mouth is a real link, laid over the painted opening. -#}
+    <div class="cv-entrance__mouth-wrap">
+      <div class="cv-entrance__frame cv-entrance__frame--hit">
+        <a class="cv-entrance__mouth" href="{{ url_for('challenges.listing') }}" aria-label="{% trans %}Enter the cave: challenges{% endtrans %}"></a>
+      </div>
+    </div>
+    <div class="cv-entrance__bands" aria-hidden="true"></div>
+
+    <div class="container cv-entrance__copy">
+      <p class="cv-entrance__kicker">{% trans %}CSC BINUS presents{% endtrans %}</p>
+      <h1 class="cv-carved cv-entrance__title" id="cv-title-name" data-cv-carve>{{ Configs.ctf_name }}</h1>
+      {% if Configs.ctf_description %}
+        <div class="cv-plaque-wrap cv-entrance__tag"><p class="cv-plaque">{{ Configs.ctf_description }}</p></div>
+      {% endif %}
+    </div>
+
+    <div class="cv-entrance__cast" aria-hidden="true">
+      <p class="cv-bubble cv-entrance__bubble">{% trans %}psst... the flags are hidden deep down there.{% endtrans %}</p>
+      <img class="cv-entrance__mascot" src="{{ cave_static }}img/scenes/entrance-mascot.webp" alt="">
+      <img class="cv-entrance__bush" src="{{ cave_static }}img/scenes/entrance-bush.webp" alt="">
+    </div>
+
+    <div class="cv-deeper" data-cv-menu>
+      <span class="cv-deeper__caption">{% trans %}Step into the cave{% endtrans %}</span>
+      <a class="cv-deeper__go" data-cv-item href="#cv-fire">{% trans %}Deeper{% endtrans %} <span aria-hidden="true">&darr;</span></a>
+    </div>
+  </section>
+
+  <section class="cv-fire" id="cv-fire" aria-labelledby="cv-fire-title">
+    <div class="cv-rocks cv-rocks--top" aria-hidden="true"></div>
+    <div class="container">
+      <p class="cv-kicker">{% trans %}Chamber{% endtrans %} 01 &middot; {% trans %}The fire chamber{% endtrans %}</p>
+      <div class="cv-plaque-wrap"><h2 class="cv-plaque" id="cv-fire-title">{% trans %}Time left{% endtrans %}</h2></div>
+
+      <div class="cv-countdown" data-cv-countdown
+           data-label-before="{% trans %}The cave opens in{% endtrans %}"
+           data-label-during="{% trans %}Capture the flags before the fire burns out{% endtrans %}"
+           data-label-after="{% trans %}The fire has burned out. See you next expedition!{% endtrans %}"
+           data-label-open="{% trans %}The cave is open. Bring a torch.{% endtrans %}">
+        <div class="cv-mural">
+          <img class="cv-mural__bg" src="{{ cave_static }}img/scenes/countdown-bg.webp" alt="" loading="lazy" draggable="false">
+          <img class="cv-mural__fire" src="{{ cave_static }}img/scenes/countdown-fire.webp" alt="" aria-hidden="true" loading="lazy">
+          <span class="cv-mural__fireglow" aria-hidden="true"></span>
+          <div class="cv-mural__digits" aria-live="off">
+            <b class="cv-mural__digit cv-mural__digit--d"><span data-unit="d">--</span></b>
+            <b class="cv-mural__digit cv-mural__digit--h"><span data-unit="h">--</span></b>
+            <b class="cv-mural__digit cv-mural__digit--m"><span data-unit="m">--</span></b>
+          </div>
+          {% if not authed() and registration_visible() %}
+            <a class="cv-mural__spot cv-mural__spot--register" href="{{ url_for('auth.register') }}" aria-label="{% trans %}Register{% endtrans %}">
+              <img src="{{ cave_static }}img/scenes/register-glow.webp" alt="">
+            </a>
+          {% endif %}
+        </div>
+        <p class="cv-countdown__label"></p>
+        <p class="cv-countdown__clock">
+          <span><b data-unit="d">--</b> {% trans %}days{% endtrans %}</span>
+          <span><b data-unit="h">--</b> {% trans %}hours{% endtrans %}</span>
+          <span><b data-unit="m">--</b> {% trans %}minutes{% endtrans %}</span>
+          <span><b data-unit="s">--</b> {% trans %}seconds{% endtrans %}</span>
+        </p>
+      </div>
+
+      <div class="cv-actions cv-actions--center" data-cv-menu>
+        <a class="cv-btn cv-btn--primary" data-cv-item href="{{ url_for('challenges.listing') }}">{% trans %}Enter the cave{% endtrans %}</a>
+        {% if not authed() %}
+          {% if registration_visible() %}
+            <a class="cv-btn" data-cv-item href="{{ url_for('auth.register') }}">{% trans %}Register now{% endtrans %}</a>
+          {% endif %}
+          <a class="cv-btn" data-cv-item href="{{ url_for('auth.login') }}">{% trans %}Login{% endtrans %}</a>
+        {% elif Configs.account_visibility != 'admins' and Configs.score_visibility != 'admins' %}
+          <a class="cv-btn" data-cv-item href="{{ url_for('scoreboard.listing') }}">{% trans %}Scoreboard{% endtrans %}</a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {#- The homepage is only the entrance: the index page's content (CTFd's stock placeholder
+      unless an admin rewrote it) is intentionally not rendered here. Use other pages for rules. -#}
+{% else %}
+  {{ chamber(title or Configs.ctf_name, label=Configs.ctf_name) }}
+  <div class="container cv-page">
+    <article class="cv-slab cv-prose cv-page__body">
+      {{ content | safe }}
+    </article>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {{ Assets.js("assets/js/page.js") }}
+{% endblock %}

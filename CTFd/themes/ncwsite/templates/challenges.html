@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import chamber, loading with context %}
+
+{% block content %}
+  {{ chamber(_("Challenges"), bubble=_("Each tablet hides a flag. Pick one and start digging.")) }}
+
+  <div class="container cv-board-wrap">
+    <div class="row">
+      <div class="col-md-12">
+        {% include "components/errors.html" %}
+      </div>
+    </div>
+
+    <div
+      x-data="ChallengeBoard"
+      @load-challenges.window="loadChallenges()"
+      @load-challenge.window="loadChallenge($event.detail)"
+    >
+      <div
+          x-ref="challengeWindow" id="challenge-window" class="modal fade cv-challenge-modal" tabindex="-1" role="dialog" x-data=""
+          x-html="$store.challenge.data.view"
+      ></div>
+
+      <div x-show="!loaded">
+        {{ loading() }}
+      </div>
+
+      <div x-show="loaded" x-cloak x-data="{ cvcat: null }" class="cv-board">
+        <aside class="cv-board__menu">
+          <p class="cv-kicker cv-board__menu-title">{% trans %}Tunnels{% endtrans %}</p>
+          <ul class="cv-catmenu" data-cv-menu>
+            <li>
+              <button type="button" class="cv-catmenu__item" data-cv-item
+                      :aria-pressed="(cvcat === null).toString()" @click="cvcat = null">
+                <span class="cv-catmenu__name">{% trans %}All{% endtrans %}</span>
+                <span class="cv-catmenu__count" x-text="challenges.filter(c => c.solved_by_me).length + '/' + challenges.length"></span>
+              </button>
+            </li>
+            <template x-for="(category, idx) in getCategories()" :key="category">
+              <li>
+                <button type="button" class="cv-catmenu__item" data-cv-item
+                        :aria-pressed="(cvcat === category).toString()" @click="cvcat = category">
+                  <span class="cv-catmenu__name" x-text="category"></span>
+                  <span class="cv-catmenu__count" x-text="challenges.filter(c => c.category === category && c.solved_by_me).length + '/' + challenges.filter(c => c.category === category).length"></span>
+                </button>
+              </li>
+            </template>
+          </ul>
+        </aside>
+
+        <div class="cv-board__tablets">
+          <template x-for="(category, idx) in getCategories()" :key="category">
+            <section class="cv-vein" x-show="cvcat === null || cvcat === category">
+              <header class="category-header cv-vein__head">
+                <span class="cv-vein__no" x-text="'Vein ' + String(idx + 1).padStart(2, '0')"></span>
+                <h3 x-text="category"></h3>
+              </header>
+
+              <div class="category-challenges cv-tablets">
+                <template x-for="(c, cidx) in getChallenges(category)" :key="c.id">
+                  <button
+                      type="button"
+                      class="challenge-button cv-tablet"
+                      :class="[
+                        c.solved_by_me ? 'challenge-solved' : '',
+                        ...c.tags.map((tag) => `tag-${tag.value.replace(/ /g, '-')}`),
+                      ];"
+                      :value="c.id" @click="loadChallenge(c.id)"
+                  >
+                    <span class="cv-tablet__face">
+                      <span class="cv-tablet__value" x-text="c.value"></span>
+                      <span class="cv-tablet__name" x-text="c.name"></span>
+                      <span class="cv-tablet__meta" x-show="c.solves !== undefined && c.solves !== null">
+                        <i class="fas fa-user" aria-hidden="true"></i>
+                        <span x-text="c.solves"></span>
+                      </span>
+                      <span class="cv-tablet__loot" aria-hidden="true" x-show="c.solved_by_me">{% trans %}Looted{% endtrans %}</span>
+                    </span>
+                  </button>
+                </template>
+              </div>
+            </section>
+          </template>
+
+          <p class="cv-empty-line" x-show="loaded && challenges.length === 0">{% trans %}No tablets yet. The cave is quiet.{% endtrans %}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {{ Assets.js("assets/js/challenges.js") }}
+{% endblock %}

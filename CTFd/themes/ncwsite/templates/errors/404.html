@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import lost with context %}
+
+{% block content %}
+  {{ lost("404", _("File not found"), _("This tunnel isn't on any map.")) }}
+{% endblock %}

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+{#- Route data (mascot, kicker, scene, depth, chamber) lives in macros/cave.html so page headers read the same values. -#}
+{%- from "macros/cave.html" import cave_static, cave_home, cave_here, cave_chambers, cave_art, lantern with context -%}
+<html lang="{{ get_locale() }}">
+<head>
+  <title>{{ title or Configs.ctf_name }}</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0907">
+  {%- set cv_icon = Configs.ctf_small_icon %}
+  {#- Fall back to the NCW eagle unless an admin uploaded their own small icon (served from /files/). #}
+  <link rel="shortcut icon" href="{{ cv_icon if '/files/' in cv_icon else cave_static ~ 'img/logo/eagle-icon.png' }}">
+  <link rel="apple-touch-icon" href="{{ cave_static }}img/logo/eagle-180.png">
+
+  {{ meta | safe }}
+
+  {% block stylesheets %}
+    {{ Assets.css("assets/scss/main.scss") }}
+    <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='ncwsite', path='css/ncwsite.css', v='3') }}">
+  {% endblock %}
+
+  {{ Plugins.styles }}
+
+  {{ Assets.js("assets/js/color_mode_switcher.js", type=None) }}
+  <script>
+    {#- Before the first frame: keep the curtain down if the previous page dropped it, and honour "Simplified" mode. -#}
+    (function (r) {
+      try { if (localStorage.getItem("cv-motion") === "simple") r.classList.add("cv-simple"); } catch (e) {}
+      try { if (sessionStorage.getItem("cv-shaft") && !r.classList.contains("cv-simple")) r.classList.add("cv-arriving"); } catch (e) {}
+    })(document.documentElement);
+  </script>
+
+  <script type="text/javascript">
+      window.init = {
+          'urlRoot': {{ request.script_root | tojson }},
+          'csrfNonce': {{ Session.nonce | tojson }},
+          'userMode': {{ Configs.user_mode | tojson }},
+          'userId': {{ Session.id | tojson }},
+          'userName': {{ User.name | tojson }},
+          'userEmail': {{ User.email | tojson }},
+          'userVerified': {{ User.verified | tojson }},
+          'teamId': {{ Team.id | tojson }},
+          'teamName': {{ Team.name | tojson }},
+          'start': {{ Configs.start | tojson }},
+          'end': {{ Configs.end | tojson }},
+          'themeSettings': {{ Configs.theme_settings | tojson }},
+          'eventSounds': [
+            {{ url_for('views.themes_beta', theme='core', path='sounds/notification.webm') | tojson }},
+            {{ url_for('views.themes_beta', theme='core', path='sounds/notification.mp3') | tojson }},
+          ],
+      };
+      window.CAVE_ASSETS = {{ cave_static | tojson }};
+      window.CAVE_DEPTH = {{ cave_here[4] | tojson }};
+  </script>
+
+  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='vendor/gsap.min.js', v='3.13.0') }}" defer></script>
+  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='vendor/CustomEase.min.js', v='3.13.0') }}" defer></script>
+  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='vendor/CustomWiggle.min.js', v='3.13.0') }}" defer></script>
+  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/ncwsite.js', v='3') }}" defer></script>
+
+  <style>
+    :root { --cv-scene: url({{ (cave_static ~ 'img/scenes/blur-' ~ cave_here[3] ~ '-bg.webp') | tojson }}); }
+  </style>
+
+  {{ Configs.theme_header }}
+</head>
+<body class="cv cv-ep-{{ (request.endpoint or 'error') | replace('.', '-') }} {{ 'cv-home' if cave_home }} {% block body_class %}{% endblock %}" data-cv-section="{{ cave_here[0] }}">
+<a class="cv-skip" href="#cv-main">{% trans %}Skip to content{% endtrans %}</a>
+
+{#- The cave behind every page: blurred scene art, drifting motes, the torch that follows the pointer and a vignette. -#}
+<div class="cv-world" aria-hidden="true">
+  <div class="cv-world__scene"></div>
+  <div class="cv-world__torch"></div>
+  <div class="cv-world__motes">
+    {%- for i in range(14) %}<i style="--x: {{ (i * 37) % 100 }}%; --y: {{ 30 + (i * 53) % 65 }}%; --d: {{ 6 + (i * 7) % 9 }}s; --w: {{ -1 * ((i * 1.3) % 8) | round(1) }}s; --s: {{ 2 + i % 3 }}px;"></i>{% endfor -%}
+  </div>
+  <div class="cv-world__vignette"></div>
+</div>
+
+{% include "components/navbar.html" %}
+
+{#- Depth meter (desktop): one node per main chamber, the current one glowing. -#}
+<nav class="cv-depth" aria-label="{% trans %}Chambers{% endtrans %}" data-cv-menu>
+  <p class="cv-depth__meter"><span data-cv-depth>-{{ cave_here[4] }}</span>&nbsp;m</p>
+  <ol class="cv-depth__rope">
+    {%- for c in cave_chambers %}
+      {%- set state = 'here' if loop.index0 == cave_here[5] else ('past' if cave_here[5] is not none and loop.index0 < cave_here[5] else 'ahead') %}
+      <li>
+        <a class="cv-depth__node" data-cv-item data-state="{{ state }}" href="{{ c[2] }}" {% if state == 'here' %}aria-current="page"{% endif %}>
+          <span class="cv-depth__label">{{ c[1] }}</span>
+        </a>
+      </li>
+    {%- endfor %}
+  </ol>
+</nav>
+
+<main role="main" id="cv-main">
+  {% block content %}
+  {% endblock %}
+</main>
+
+{% include "components/snackbar.html" %}
+
+<footer class="footer cv-footer">
+  <div class="cv-rocks cv-rocks--top" aria-hidden="true"></div>
+  <div class="container cv-footer__inner">
+    <p class="cv-footer__name">{{ Configs.ctf_name }}</p>
+    <a href="#cv-main" class="cv-surface" aria-label="{% trans %}Back to the top{% endtrans %}">
+      {#- A faceted boulder with a carved arrow; it lifts off the ground on hover. -#}
+      <svg class="cv-surface__rock" viewBox="0 0 120 100" aria-hidden="true" focusable="false">
+        <ellipse class="cv-surface__shadow" cx="60" cy="93" rx="44" ry="5.5"/>
+        <g class="cv-surface__stone" stroke="#2a1d14" stroke-linejoin="round">
+          <path d="M14 70 L8 51 L16 30 L34 14 L58 8 L83 12 L102 26 L112 46 L108 68 L94 84 L66 90 L36 88 Z" fill="#7b5642" stroke-width="3"/>
+          <path d="M16 31 L34 15.5 L58 9.5 L82.5 13.5 L100.5 27 L84 34 L60 30 L38 36 Z" fill="#a37559" stroke-width="0"/>
+          <path d="M9.5 51 L16 31 L38 36 L30 58 Z" fill="#8f654d" stroke-width="0"/>
+          <path d="M110.5 46.5 L106.5 67.5 L93 82.5 L66 88.5 L70 75 L96 60 Z" fill="#5c3f2f" stroke-width="0"/>
+          <path d="M84 34 L90 48 L97 52 M38 36 L30 58 L16 70 M60 30 L63 37" fill="none" stroke-width="2" stroke-linecap="round"/>
+          <path d="M28 21 C33 13 44 10 51 11.5 C47 16 39 19.5 28 21 Z" fill="#6f8f3e" stroke-width="2"/>
+          <path d="M40 20 L48 18 M66 13 L74 14.5" fill="none" stroke="#d2a27f" stroke-width="2" stroke-linecap="round"/>
+          <path d="M8 51 L16 30 L34 14 L58 8 L83 12 L102 26 L112 46 L108 68 L94 84 L66 90 L36 88 L14 70 Z" fill="none" stroke-width="3"/>
+        </g>
+      </svg>
+      <span class="cv-surface__face">
+        <span class="cv-surface__arrow" aria-hidden="true">&uarr;</span>
+        <span class="cv-surface__label">{% trans %}Surface{% endtrans %}</span>
+      </span>
+    </a>
+    <p class="cv-footer__credit">
+      National Cyber Week &middot; Cyber Security Community, BINUS University &middot;
+      <a href="https://ctfd.io">{% trans %}Powered by CTFd++{% endtrans %}</a>
+    </p>
+  </div>
+</footer>
+
+{#- Full-screen layers driven by ncwsite.js -#}
+<div class="cv-shaft" aria-hidden="true">
+  <div class="cv-shaft__rock"></div>
+  <div class="cv-shaft__rope">{{ lantern("cv-lantern--rope") }}</div>
+  <div class="cv-shaft__loader">
+    <svg class="cv-shaft__logo" viewBox="0 0 220 110" aria-hidden="true">
+      <text x="110" y="70" text-anchor="middle">NCW</text>
+      <path class="cv-shaft__crack" pathLength="100" d="M18 92 L58 86 L82 98 L112 88 L142 100 L176 86 L202 90"/>
+    </svg>
+    <p class="cv-shaft__text">{% trans %}Lighting the torches{% endtrans %}</p>
+  </div>
+</div>
+
+<div class="cv-splash" role="status" aria-live="assertive" hidden>
+  <div class="cv-splash__dark"></div>
+  <div class="cv-splash__glow"></div>
+  <div class="cv-splash__rays"></div>
+  <div class="cv-splash__embers"></div>
+  <img class="cv-splash__mascot" alt="">
+  <div class="cv-splash__copy">
+    <p class="cv-kicker cv-splash__kicker">{% trans %}Treasure unlocked{% endtrans %}</p>
+    <img class="cv-splash__chest" src="{{ cave_static }}img/scenes/chest-1.webp" alt="">
+    <h2 class="cv-carved cv-splash__title" id="cv-splash-title" data-cv-carve>{% trans %}Treasure found!{% endtrans %}</h2>
+    <div class="cv-plaque-wrap cv-splash__plaque">
+      <p class="cv-plaque"><span class="cv-splash__name"></span><span class="cv-splash__value"></span></p>
+    </div>
+  </div>
+  <p class="cv-splash__prompt">
+    <span class="cv-splash__prompt-key" aria-hidden="true">&darr;</span>
+    {% trans %}Click anywhere to dig deeper{% endtrans %}
+  </p>
+  <div class="cv-splash__flash"></div>
+</div>
+
+{% include "components/notifications.html" %}
+
+{% block scripts %}
+  {{ Assets.js("assets/js/page.js") }}
+{% endblock %}
+
+{{ Plugins.scripts }}
+
+{{ Configs.theme_footer }}
+</body>
+</html>

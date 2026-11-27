@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import expedition with context %}
+
+{% block content %}
+  {% call expedition(_("Create Team"), _("Form an expedition"), _("Every expedition needs a name."), _("After creating your team, share the team name and password with your teammates so they can join your team.")) %}
+    {% include "components/errors.html" %}
+
+    {% with form = Forms.teams.TeamRegisterForm() %}
+      {% from "macros/forms.html" import render_extra_fields %}
+      <form method="POST">
+        <div class="mb-3">
+          <b>{{ form.name.label(class="form-label") }}</b>
+          {{ form.name(class="form-control") }}
+        </div>
+        <div class="mb-3">
+          <b>{{ form.password.label(class="form-label") }}</b>
+          {{ form.password(class="form-control") }}
+        </div>
+
+        {{ render_extra_fields(form.extra) }}
+
+        <p class="cv-pass__hint">After creating your team, share the team name and password with your teammates so they can join your team.</p>
+        <div class="cv-pass__actions">
+          <a class="cv-pass__link" href="{{ url_for('teams.join') }}">{% trans %}Join Team{% endtrans %}</a>
+          {{ form.submit(class="btn btn-primary cv-dig") }}
+        </div>
+        {{ form.nonce() }}
+      </form>
+    {% endwith %}
+  {% endcall %}
+{% endblock %}

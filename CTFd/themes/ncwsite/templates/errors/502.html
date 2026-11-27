@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import lost with context %}
+
+{% block content %}
+  {{ lost("502", _("Bad Gateway"), error or _("The rope to the surface snapped. Try again in a moment.")) }}
+{% endblock %}

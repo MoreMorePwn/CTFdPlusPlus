@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import cave_static, chamber, empty with context %}
+
+{% block content %}
+  {{ chamber(_("Notifications"), bubble=_("Word from base camp.")) }}
+
+  <div class="container cv-chat-wrap">
+    {% if not notifications %}
+      {{ empty(_("There are no notifications yet"), "megaphone") }}
+    {% endif %}
+
+    {#- Same shape as the site's FAQ: the explorer asks (title), base camp answers (body). -#}
+    <ol class="cv-chat">
+      {% for notification in notifications %}
+        <li class="cv-chat__pair">
+          <div class="cv-chat__q">
+            <img class="cv-avatar" src="{{ cave_static }}img/scenes/about-mascot.webp" alt="" aria-hidden="true">
+            <h2 class="cv-bubble-q">{{ notification.title }}</h2>
+          </div>
+          <div class="cv-chat__a">
+            <div class="cv-bubble-a">
+              <div class="cv-prose">{{ notification.html }}</div>
+              <small class="cv-chat__time"><span data-time="{{ notification.date | isoformat }}"></span></small>
+            </div>
+            <span class="cv-avatar cv-avatar--ncw" aria-hidden="true">NCW</span>
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {{ Assets.js("assets/js/notifications.js") }}
+{% endblock %}

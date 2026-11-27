@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import chamber, empty with context %}
+
+{% block content %}
+  {{ chamber(_("Users"), bubble=_("Everyone who signed the expedition log.")) }}
+
+  <div class="container cv-roster-wrap">
+    {% if q and field %}
+      <p class="cv-roster__query">
+        {% trans %}Searching for users with <strong>{{ field }}</strong> matching <strong>{{ q }}</strong>{% endtrans %}
+        &middot;
+        {% trans page=users.page, total=users.total %}Page {{ page }} of {{ total }} results{% endtrans %}
+      </p>
+    {% endif %}
+
+    {% with form = Forms.users.PublicUserSearchForm(field=field, q=q) %}
+      <form method="GET" class="cv-search" role="search">
+        {{ form.field(class="form-select cv-search__field", **{"aria-label": _("Search field")}) }}
+        {{ form.q(class="form-control cv-search__q", placeholder=form.q.description, **{"aria-label": _("Search")}) }}
+        <button type="submit" class="btn btn-primary cv-search__go" aria-label="{% trans %}Search{% endtrans %}">
+          <i class="fas fa-search" aria-hidden="true"></i>
+        </button>
+      </form>
+    {% endwith %}
+
+    {% if users.items %}
+      <ol class="cv-roster" data-cv-list>
+        {% for user in users.items %}
+          <li class="cv-slab cv-roster__row">
+            <span class="cv-roster__badge" aria-hidden="true">{{ user.name[:1] | upper }}</span>
+            <div class="cv-roster__who">
+              {% if scores_visible() %}
+                <a class="cv-roster__name" href="{{ url_for('users.public', user_id=user.id) }}">{{ user.name | truncate(50) }}</a>
+              {% else %}
+                <span class="cv-roster__name">{{ user.name | truncate(50) }}</span>
+              {% endif %}
+              {% if user.bracket_id %}<span class="cv-chip">{{ user.bracket.name }}</span>{% endif %}
+              {% if user.oauth_id %}
+                <a href="https://majorleaguecyber.org/u/{{ user.name }}"><span class="cv-chip cv-chip--ember">{% trans %}Official{% endtrans %}</span></a>
+              {% endif %}
+            </div>
+            <span class="cv-roster__aff" {% if user.affiliation and user.affiliation | length > 50 %}title="{{ user.affiliation }}"{% endif %}>
+              {% if user.affiliation %}<i class="fas fa-university" aria-hidden="true"></i> {{ user.affiliation | truncate(50) }}{% endif %}
+            </span>
+            <span class="cv-roster__country">
+              {% if user.country %}<i class="flag-{{ user.country.lower() }}"></i> {{ lookup_country_code(user.country) }}{% endif %}
+            </span>
+            <span class="cv-roster__web">
+              {% if user.website and (user.website.startswith('http://') or user.website.startswith('https://')) %}
+                <a href="{{ user.website }}" target="_blank" rel="noopener" title="{{ user.website }}" aria-label="{% trans %}Website{% endtrans %}">
+                  <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+                </a>
+              {% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      {{ empty(_("No explorers found"), "think") }}
+    {% endif %}
+
+    {% if users.pages > 1 %}
+      <div class="text-center page-jumper cv-pager">
+        <div class="page-jumper-label">{% trans %}Page{% endtrans %}</div>
+        <div class="page-jumper-controls">
+          <span class="page-jumper-arrow page-jumper-arrow-prev">
+            {% if users.page != 1 %}
+              <a href="{{ prev_page }}" aria-label="{% trans %}Previous page{% endtrans %}">&larr;</a>
+            {% endif %}
+          </span>
+
+          <select class="page-select form-select" aria-label="{% trans %}Page{% endtrans %}">
+            {% for page in range(1, users.pages + 1) %}
+              <option {% if users.page == page %}selected{% endif %}>{{ page }}</option>
+            {% endfor %}
+          </select>
+
+          <span class="page-jumper-arrow page-jumper-arrow-next">
+            {% if users.next_num %}
+              <a href="{{ next_page }}" aria-label="{% trans %}Next page{% endtrans %}">&rarr;</a>
+            {% endif %}
+          </span>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {{ Assets.js("assets/js/users/list.js") }}
+{% endblock %}

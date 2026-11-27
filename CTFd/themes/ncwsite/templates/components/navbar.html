@@ -1,0 +1,179 @@
+{%- from "macros/cave.html" import cave_static, cave_here with context -%}
+<nav class="navbar navbar-expand-lg fixed-top cv-nav" data-bs-theme="dark">
+  <div class="container-fluid cv-nav__inner">
+    <a href="{{ url_for('views.static_html', route='/') }}" class="navbar-brand cv-nav__brand">
+      {#- An uploaded CTF logo wins; otherwise the site's carved "NCW" wordmark. -#}
+      {%- if Configs.ctf_logo %}
+        <img class="img-responsive ctf_logo" src="{{ url_for('views.files', path=Configs.ctf_logo) }}" alt="{{ Configs.ctf_name }}" height="32">
+      {%- else %}
+        <span class="cv-nav__word" aria-hidden="true">NCW</span>
+        <span class="visually-hidden">{{ Configs.ctf_name }}</span>
+      {%- endif %}
+    </a>
+
+    <button
+        class="navbar-toggler cv-nav__toggle" type="button" data-bs-toggle="collapse" data-bs-target="#base-navbars"
+        aria-controls="base-navbars" aria-expanded="false" aria-label="{% trans %}Toggle navigation{% endtrans %}"
+    >
+      <span class="cv-nav__toggle-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="cv-nav__toggle-label">{% trans %}Menu{% endtrans %}</span>
+    </button>
+
+    <div class="collapse navbar-collapse cv-nav__collapse" id="base-navbars">
+      <ul class="navbar-nav me-auto cv-menu" data-cv-menu>
+        <li class="nav-item">
+          <a class="nav-link cv-menu__item" data-cv-item href="{{ url_for('challenges.listing') }}"
+             {% if request.endpoint == 'challenges.listing' %}aria-current="page"{% endif %}>{% trans %}Challenges{% endtrans %}</a>
+        </li>
+
+        {% if Configs.account_visibility != 'admins' and Configs.score_visibility != 'admins' %}
+          <li class="nav-item">
+            <a class="nav-link cv-menu__item" data-cv-item href="{{ url_for('scoreboard.listing') }}"
+               {% if request.endpoint == 'scoreboard.listing' %}aria-current="page"{% endif %}>{% trans %}Scoreboard{% endtrans %}</a>
+          </li>
+        {% endif %}
+
+        {% if Configs.account_visibility != 'admins' %}
+          <li class="nav-item">
+            <a class="nav-link cv-menu__item" data-cv-item href="{{ url_for('users.listing') }}"
+               {% if request.endpoint == 'users.listing' %}aria-current="page"{% endif %}>{% trans %}Users{% endtrans %}</a>
+          </li>
+
+          {% if Configs.user_mode == 'teams' %}
+            <li class="nav-item">
+              <a class="nav-link cv-menu__item" data-cv-item href="{{ url_for('teams.listing') }}"
+                 {% if request.endpoint == 'teams.listing' %}aria-current="page"{% endif %}>{% trans %}Teams{% endtrans %}</a>
+            </li>
+          {% endif %}
+        {% endif %}
+
+        {% for page in Plugins.user_menu_pages %}
+          <li class="nav-item">
+            <a class="nav-link cv-menu__item" data-cv-item href="{{ page.route }}" {% if page.link_target %}target="{{ page.link_target }}"{% endif %}>{{ page.title }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <ul class="navbar-nav ms-lg-auto cv-tools" data-cv-menu>
+        {% if authed() %}
+          {% if is_admin_panel_user() %}
+            <li class="nav-item">
+              <a class="nav-link cv-tools__item" data-cv-item href="{{ url_for('admin.view') }}" title="{% trans %}Admin Panel{% endtrans %}">
+                <i class="fas fa-wrench" aria-hidden="true"></i>
+                <span class="cv-tools__label">{% trans %}Admin Panel{% endtrans %}</span>
+              </a>
+            </li>
+          {% endif %}
+
+          <li class="nav-item">
+            <a class="nav-link cv-tools__item" data-cv-item href="{{ url_for('views.notifications') }}" title="{% trans %}Notifications{% endtrans %}">
+              <i class="fas fa-bell" aria-hidden="true"></i>
+              <span x-data x-show="$store.unread_count > 0" x-text="$store.unread_count" class="badge rounded-pill bg-danger badge-notification cv-tools__badge"></span>
+              <span class="cv-tools__label">{% trans %}Notifications{% endtrans %}</span>
+            </a>
+          </li>
+
+          {% if Configs.user_mode == "teams" %}
+            <li class="nav-item">
+              <a class="nav-link cv-tools__item" data-cv-item href="{{ url_for('teams.private') }}" title="{% trans %}Team{% endtrans %}">
+                <i class="fas fa-users" aria-hidden="true"></i>
+                <span class="cv-tools__label">{% trans %}Team{% endtrans %}</span>
+              </a>
+            </li>
+          {% endif %}
+
+          <li class="nav-item">
+            <a class="nav-link cv-tools__item" data-cv-item href="{{ url_for('users.private') }}" title="{% trans %}Profile{% endtrans %}">
+              <i class="fas fa-user-circle" aria-hidden="true"></i>
+              <span class="cv-tools__label">{% trans %}Profile{% endtrans %}</span>
+            </a>
+          </li>
+
+          <li class="nav-item">
+            <a class="nav-link cv-tools__item" data-cv-item href="{{ url_for('views.settings') }}" title="{% trans %}Settings{% endtrans %}">
+              <i class="fas fa-cogs" aria-hidden="true"></i>
+              <span class="cv-tools__label">{% trans %}Settings{% endtrans %}</span>
+            </a>
+          </li>
+
+          <li class="nav-item">
+            <a class="nav-link cv-tools__item" data-cv-item href="{{ url_for('auth.logout') }}" title="{% trans %}Logout{% endtrans %}">
+              <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+              <span class="cv-tools__label">{% trans %}Logout{% endtrans %}</span>
+            </a>
+          </li>
+        {% endif %}
+
+        <li class="nav-item dropdown">
+          <button class="nav-link dropdown-toggle cv-tools__item" data-cv-item type="button" data-bs-toggle="dropdown" aria-expanded="false" title="{% trans %}Change language{% endtrans %}">
+            <i class="fas fa-language" aria-hidden="true"></i>
+            <span class="cv-tools__label">{% trans %}Change language{% endtrans %}</span>
+          </button>
+          <form x-data="LanguageForm">
+            <ul class="dropdown-menu dropdown-menu-end">
+              {% set curr_lang = get_locale() %}
+              {%- for lang in Languages.names.items() %}
+              <li>
+                  <span class="dropdown-item {{ 'active' if (curr_lang == lang[0]) }}" @click="set" value="{{ lang[0] }}">
+                    {{ lang[1] }}
+                  </span>
+              </li>
+              {%- endfor %}
+            </ul>
+          </form>
+        </li>
+
+        <li class="nav-item dropdown cv-volume">
+          <button class="nav-link dropdown-toggle cv-tools__item cv-sound" data-cv-item type="button"
+                  data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                  title="{% trans %}Sound effects{% endtrans %}">
+            <i class="fas fa-volume-xmark" aria-hidden="true"></i>
+            <span class="cv-tools__label">{% trans %}Sound effects{% endtrans %}</span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end cv-volume__menu">
+            <div class="cv-volume__head">
+              <label class="cv-volume__label" for="cv-volume-range">{% trans %}SFX volume{% endtrans %}</label>
+              <output class="cv-volume__value" for="cv-volume-range">80%</output>
+            </div>
+            <div class="cv-volume__row">
+              <button type="button" class="cv-volume__mute" aria-pressed="true" title="{% trans %}Mute{% endtrans %}">
+                <i class="fas fa-volume-xmark" aria-hidden="true"></i>
+                <span class="visually-hidden">{% trans %}Mute{% endtrans %}</span>
+              </button>
+              {#- The torch bars are the visible scale; the range input on top does the work (keyboard, touch, screen readers). -#}
+              <div class="cv-volume__meter">
+                <div class="cv-volume__bars" aria-hidden="true">
+                  {%- for i in range(10) %}<i style="--n: {{ i }}"></i>{% endfor -%}
+                </div>
+                <input type="range" id="cv-volume-range" class="cv-volume__range" min="0" max="100" step="10" value="80">
+              </div>
+            </div>
+            <p class="cv-volume__hint">{% trans %}Muted by default. Drag, click a bar or use the arrow keys.{% endtrans %}</p>
+          </div>
+        </li>
+
+        <li class="nav-item">
+          <button class="nav-link theme-switch cv-tools__item" data-cv-item type="button" title="{% trans %}Toggle theme{% endtrans %}">
+            <i class="fas fa-sun" aria-hidden="true"></i>
+            <span class="cv-tools__label">{% trans %}Toggle theme{% endtrans %}</span>
+          </button>
+        </li>
+      </ul>
+
+      {#- Same switch as the NCW site: "Simplified" turns every animation off for this browser. -#}
+      <div class="cv-mode" role="group" aria-label="{% trans %}Display mode{% endtrans %}">
+        <button type="button" class="cv-mode__opt" data-cv-mode="animated" aria-pressed="true">{% trans %}Animated{% endtrans %}</button>
+        <button type="button" class="cv-mode__opt" data-cv-mode="simple" aria-pressed="false">{% trans %}Simplified{% endtrans %}</button>
+      </div>
+
+      {% if not authed() %}
+        <div class="cv-nav__auth">
+          {% if registration_visible() %}
+            <a class="cv-btn cv-btn--primary cv-btn--sm" href="{{ url_for('auth.register') }}">{% trans %}Register{% endtrans %}</a>
+          {% endif %}
+          <a class="cv-btn cv-btn--sm" href="{{ url_for('auth.login') }}">{% trans %}Login{% endtrans %}</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</nav>

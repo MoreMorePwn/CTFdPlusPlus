@@ -1,0 +1,18 @@
+{
+  "move": ["pebble-1.mp3", "pebble-2.mp3", "pebble-3.mp3", "pebble-4.mp3"],
+  "hover": ["pebble-light-1.mp3", "pebble-light-2.mp3"],
+  "select": "knock.mp3",
+  "tab": "knock-light.mp3",
+  "back": "knock-low.mp3",
+  "open": "slab-open.mp3",
+  "close": "slab-close.mp3",
+  "type": ["chalk-1.mp3", "chalk-2.mp3", "chalk-3.mp3"],
+  "toggle": "latch.mp3",
+  "wipe": "rope-rock.mp3",
+  "splash": "boom.mp3",
+  "hit": "chest-coins.mp3",
+  "victory": ["treasure-1.mp3", "treasure-2.mp3"],
+  "stinger": "coins.mp3",
+  "dismiss": "whoosh.mp3",
+  "miss": "thud-nope.mp3"
+}

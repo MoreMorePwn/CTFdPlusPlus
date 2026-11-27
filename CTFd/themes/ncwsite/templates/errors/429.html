@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "macros/cave.html" import lost with context %}
+
+{% block content %}
+  {{ lost("429", _("Too many requests"), _("Please slow down!") ~ " " ~ _("Catch your breath, explorer.")) }}
+{% endblock %}
