@@ -22,10 +22,13 @@ from CTFd.models import (
     AntiCheatEvents,
     ChallengeFiles,
     Fails,
+    Flags,
     Solves,
     SubmissionFiles,
     Submissions,
+    Teams,
     Tracking,
+    Users,
     db,
 )
 from CTFd.utils import get_config, set_config
@@ -271,8 +274,19 @@ def match_honeypot(flag, challenge_id):
     return None
 
 
-def unique_flag_challenges():
+def manual_unique_flag_challenges():
+    """Challenges an admin ticked as unique-flag in the settings page."""
     return {int(c) for c in _load_json(UNIQUE_FLAG_CHALLENGES_KEY, []) if str(c).isdigit()}
+
+
+def hmac_flag_challenges():
+    """Challenges with an hmac flag: every account has its own flag by construction."""
+    rows = db.session.query(Flags.challenge_id).filter(Flags.type == "hmac").distinct()
+    return {cid for (cid,) in rows if cid is not None}
+
+
+def unique_flag_challenges():
+    return manual_unique_flag_challenges() | hmac_flag_challenges()
 
 
 def set_unique_flag_challenges(challenge_ids):
@@ -490,6 +504,7 @@ def _detect_flag_sharing(submission):
         .first()
     )
     if first is None:
+        _detect_hmac_flag_owner(submission, flag)
         return
     account_type, account_id = _account_label(first)
     _record(
@@ -500,6 +515,49 @@ def _detect_flag_sharing(submission):
             account_type, account_id, first.id, submission.type
         ),
     )
+
+
+def _hmac_suffix_owner(secret, suffix, exclude_id):
+    from CTFd.plugins.flags import hmac_flag_suffix
+
+    model = Teams if _teams_mode() else Users
+    for (account_id,) in db.session.query(model.id):
+        if account_id != exclude_id and hmac_flag_suffix(secret, account_id) == suffix:
+            return account_id
+    return None
+
+
+def _detect_hmac_flag_owner(submission, flag):
+    """A wrong submission that is another account's hmac flag was shared with this
+    account, even if the owner never submitted it themselves."""
+    if submission.type == "correct":
+        return
+    from CTFd.plugins.flags import hmac_flag_is_valid, hmac_flag_suffix_of
+
+    own_type, own_id = _account_label(submission)
+    hmac_flags = Flags.query.filter_by(
+        challenge_id=submission.challenge_id, type="hmac"
+    ).all()
+    for hmac_flag in hmac_flags:
+        if not hmac_flag_is_valid(hmac_flag.content, hmac_flag.data):
+            continue
+        suffix = hmac_flag_suffix_of(hmac_flag.content, flag)
+        if suffix is None:
+            continue
+        owner_id = _hmac_suffix_owner(hmac_flag.data, suffix, own_id)
+        if owner_id is None:
+            continue
+        owner_type = "team" if _teams_mode() else "user"
+        _record(
+            submission,
+            "flag_sharing",
+            "high",
+            "Submitted the HMAC flag of {} {}; it is only valid for that {} "
+            "(submitted by {} {}).".format(
+                owner_type, owner_id, owner_type, own_type, own_id
+            ),
+        )
+        return
 
 
 def _detect_ai_source_reuse(submission):

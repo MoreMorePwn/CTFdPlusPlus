@@ -80,7 +80,39 @@
 		Tick challenges where every {{ get_mode_as_word() }} gets a different flag: an instancer, or a remote service that prints
 		a per-connection suffix accepted by a regex flag (e.g. <code>NCW\{name_[0-9a-f]{16}\}</code>). Submitting a flag another
 		{{ get_mode_as_word() }} already solved with is a <span class="badge badge-danger">high</span> flag-sharing event.
+		Do not tick challenges with one static flag for everyone, or every solve after the first is reported.
 	</p>
+
+	<div class="card bg-light mb-4" id="hmac-flags">
+		<div class="card-body">
+			<h5 class="card-title">HMAC flags <span class="badge badge-info">automatic</span></h5>
+			<p>
+				A challenge with an <code>hmac</code> flag gives every {{ get_mode_as_word() }} its own flag without an instancer,
+				and is always treated as a unique-flag challenge (shown ticked and locked below).
+				The flag content is a template with one <code>{suffix}</code> placeholder and the flag data is a secret.
+				CTFd accepts only the submitting {{ get_mode_as_word() }}'s own flag:
+				<code>{suffix}</code> = the first 16 hex characters of HMAC-SHA256(secret, {{ get_mode_as_word() }} ID).
+			</p>
+			<p class="mb-1">In <code>challenge.yml</code>:</p>
+<pre class="mb-3">{% raw %}flags:
+  - type: hmac
+    content: "NCW26{base_{suffix}}"
+    data: "a-long-random-secret"{% endraw %}</pre>
+			<p class="mb-1">The challenge service asks for the {{ get_mode_as_word() }} ID (shown on its public page) and prints that {{ get_mode_as_word() }}'s flag with the same secret:</p>
+<pre class="mb-3">{% raw %}import hashlib, hmac
+SECRET = b"a-long-random-secret"
+account_id = input("Team ID: ").strip()
+suffix = hmac.new(SECRET, account_id.encode(), hashlib.sha256).hexdigest()[:16]
+print("NCW26{base_" + suffix + "}"){% endraw %}</pre>
+			<p class="mb-0">
+				A flag made for another {{ get_mode_as_word() }} is rejected as incorrect and recorded as a
+				<span class="badge badge-danger">high</span> flag-sharing event naming its owner, even if the owner never submitted it.
+				Keep the secret and the non-suffix part of the flag private; a {{ get_mode_as_word() }} can still solve on behalf of
+				another by entering that {{ get_mode_as_word() }}'s ID, so review flag-sharing events together with the other signals.
+			</p>
+		</div>
+	</div>
+
 	<form method="POST">
 		<input type="hidden" name="nonce" value="{{ Session.nonce }}">
 		<input type="hidden" name="action" value="unique-flags">
@@ -88,8 +120,13 @@
 			{% for c in challenges %}
 			<div class="col-md-4">
 				<div class="custom-control custom-checkbox">
+					{% if c.id in hmac_flags %}
+					<input type="checkbox" class="custom-control-input" id="uf-{{ c.id }}" checked disabled>
+					<label class="custom-control-label" for="uf-{{ c.id }}">{{ c.name }} <small class="text-muted">{{ c.category }}</small> <span class="badge badge-info" title="Has an hmac flag, always a unique-flag challenge">HMAC</span></label>
+					{% else %}
 					<input type="checkbox" class="custom-control-input" id="uf-{{ c.id }}" name="challenge_id" value="{{ c.id }}" {% if c.id in unique_flags %}checked{% endif %}>
 					<label class="custom-control-label" for="uf-{{ c.id }}">{{ c.name }} <small class="text-muted">{{ c.category }}</small></label>
+					{% endif %}
 				</div>
 			</div>
 			{% endfor %}

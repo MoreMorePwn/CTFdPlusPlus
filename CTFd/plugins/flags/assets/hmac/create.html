@@ -1,0 +1,13 @@
+<label>
+	HMAC<br>
+	<small>Every team (or user, in user mode) gets its own flag: <code>{suffix}</code> is replaced with the first 16 hex characters of HMAC-SHA256(secret, account ID).</small>
+</label>
+<div class="form-group">
+	<input type="text" class="form-control" name="content" value="{{ content }}" placeholder="NCW26{base_{suffix}&#125;">
+	<small class="form-text text-muted">Template. Must contain <code>{suffix}</code> exactly once.</small>
+</div>
+<div class="form-group">
+	<input type="text" class="form-control" name="data" value="{{ data }}" placeholder="secret" autocomplete="off">
+	<small class="form-text text-muted">Secret. The challenge service needs the same secret to print each team's flag.</small>
+</div>
+<input type="hidden" name="type" value="hmac">
