@@ -1,0 +1,81 @@
+/* Speedrun admin page. Admin theme is Bootstrap 4; keep this small. */
+.sra-card { height: 100%; }
+.sra-card .card-header { background: transparent; }
+
+.sra-phase { display: flex; gap: 0.4rem; align-items: center; }
+.sra-badge { font-size: 0.85rem; padding: 0.35em 0.7em; }
+.sra-phase-label { margin: 0.6rem 0 0; font-size: 1.15rem; font-weight: 700; }
+.sra-countdown {
+  margin: 0;
+  font-size: 2.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.sra-facts dt { font-weight: 600; color: #6c757d; }
+.sra-facts dd { margin-bottom: 0.25rem; font-variant-numeric: tabular-nums; }
+
+.sra-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #adb5bd; display: inline-block; }
+.sra-dot--ok { background: #28a745; }
+.sra-dot--err { background: #dc3545; }
+
+.sra-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sra-timeline__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.25rem;
+  border-radius: 999px;
+  border: 1px solid #dee2e6;
+  font-size: 0.85rem;
+  background: #fff;
+}
+.sra-timeline__n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: #e9ecef;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.sra-timeline__item--done { color: #6c757d; }
+.sra-timeline__item--done .sra-timeline__name { text-decoration: line-through; }
+.sra-timeline__item--current { border-color: #28a745; background: #e9f7ee; font-weight: 700; }
+.sra-timeline__item--current .sra-timeline__n { background: #28a745; color: #fff; }
+.sra-timeline__item--next { border-style: dashed; border-color: #17a2b8; }
+.sra-timeline__item--next .sra-timeline__n { background: #17a2b8; color: #fff; }
+.sra-timeline__item--todo { color: #adb5bd; }
+
+.sra-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.sra-chip { font-size: 0.85rem; font-weight: 500; border: 1px solid #dee2e6; }
+
+.sra-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.sra-marks { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sra-mark { width: auto; max-width: 15rem; flex-wrap: nowrap; }
+.sra-mark input { width: 5.5rem; flex: 0 0 5.5rem; }
+.sra-mark__n { min-width: 4.2rem; }
+
+.sra-cats td, .sra-cats th { vertical-align: middle; }
+.sra-cats input[type="number"] { max-width: 8rem; }
+.sra-cats tr.sra-excluded th, .sra-cats tr.sra-excluded td:nth-child(2) { color: #adb5bd; text-decoration: line-through; }
+
+/* Game format switch */
+.sra-format { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+.sra-format__switch .btn { min-width: 8.5rem; font-weight: 600; }
+.sra-format__about { flex: 1 1 18rem; }
+
+/* Field + button rows are Bootstrap input-groups; cap a few so short values don't stretch. */
+.sra-narrow { max-width: 22rem; }
+.sra-wide { max-width: 34rem; }
+.sra .input-group > .input-group-append > .btn { white-space: nowrap; }
+.sra-cats th[scope="row"] { min-width: 10rem; overflow-wrap: break-word; word-break: normal; }

@@ -90,24 +90,78 @@
       return this._offline;
     },
 
+    // Solve music uploaded by the admins (Admin > Config > Theme), exposed by base.html
+    // as window.ctfdSolveMusic = {tracks: [urls], volume: 0-1}. When there are tracks
+    // they replace the manifest's "victory" entries, and the volume scales only them.
+    custom() {
+      const m = window.ctfdSolveMusic || {};
+      const tracks = Array.isArray(m.tracks) ? m.tracks.filter(u => typeof u === "string" && u) : [];
+      const v = Number(m.volume);
+      return { tracks, volume: Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1 };
+    },
+
+    decode(url) {
+      return fetch(url, { credentials: "same-origin" })
+        .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+        .then(data => this.decoder().decodeAudioData(data));
+    },
+
+    fetchBuffer(name, url) {
+      this.decode(url)
+        .then(buffer => { (this.buffers[name] = this.buffers[name] || []).push(buffer); })
+        .catch(() => {});
+    },
+
+    // Admin tracks can be up to 15 MB each, so only ONE is downloaded and decoded
+    // at a time: a random one at load, and after it plays another random one for
+    // the next solve. A track that fails is skipped; when every track failed, the
+    // manifest's own "victory" entries are used instead.
+    loadCustomVictory(avoid) {
+      const failed = this.customFailed || (this.customFailed = new Set());
+      const ok = this.custom().tracks.filter(u => !failed.has(u));
+      if (!ok.length) return this.victoryFallback();
+      const pool = ok.length > 1 ? ok.filter(u => u !== avoid) : ok;
+      const url = pool[Math.floor(Math.random() * pool.length)];
+      this.decode(url)
+        .then(buffer => { this.buffers.victory = [buffer]; this.customUrl = url; })
+        .catch(() => {
+          failed.add(url);
+          const have = this.buffers.victory && this.buffers.victory.length;
+          if (!have) this.loadCustomVictory(avoid);
+        });
+    },
+
+    victoryFallback() {
+      if (this.useManifestVictory) return;
+      this.useManifestVictory = true;
+      if (this.trackGain) delete this.trackGain.victory;
+      const map = this.manifest;
+      if (map && map.victory) {
+        [].concat(map.victory).forEach(file => this.fetchBuffer("victory", assets + "sfx/" + file));
+      }
+    },
+
     loadFiles() {
       if (this.files || !this.decoder()) return;
       this.files = {};
+      const custom = this.custom();
+      this.trackGain = {};
+      if (custom.tracks.length) {
+        this.files.victory = true;
+        this.trackGain.victory = custom.volume;
+        this.loadCustomVictory();
+      }
       // no-cache: theme statics are cached for an hour, and a stale (empty) manifest
       // would silently hide newly added tracks.
       fetch(assets + "sfx/manifest.json", { credentials: "same-origin", cache: "no-cache" })
         .then(r => (r.ok ? r.json() : {}))
         .then(map => {
+          this.manifest = map || {};
           // A name maps to one file or a list; a list plays a random entry each time.
           Object.keys(map || {}).forEach(name => {
+            if (name === "victory" && custom.tracks.length && !this.useManifestVictory) return;
             this.files[name] = true;
-            [].concat(map[name]).forEach(file => {
-              fetch(assets + "sfx/" + file)
-                .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
-                .then(data => this.decoder().decodeAudioData(data))
-                .then(buffer => { (this.buffers[name] = this.buffers[name] || []).push(buffer); })
-                .catch(() => {});
-            });
+            [].concat(map[name]).forEach(file => this.fetchBuffer(name, assets + "sfx/" + file));
           });
         })
         .catch(() => {});
@@ -129,8 +183,14 @@
     playTrack(name) {
       if (!this.audible() || !this.ensure()) return false;
       this.stopTrack(0.05);
-      this.track = this.sample(name, 0.75);
+      const scale = this.trackGain && name in this.trackGain ? this.trackGain[name] : 1;
+      this.track = this.sample(name, 0.75 * scale);
       if (this.track) this.track.src.onended = () => { this.track = null; };
+      // Swap in another random admin track for the next solve (one download).
+      if (this.track && name === "victory" && this.customUrl && !this.useManifestVictory
+          && this.custom().tracks.length > 1) {
+        this.loadCustomVictory(this.customUrl);
+      }
       return !!this.track;
     },
 

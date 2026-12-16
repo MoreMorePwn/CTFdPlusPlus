@@ -70,12 +70,14 @@
           ],
       };
       window.P5_ASSETS = {{ p5_static | tojson }};
+      {#- Admin-uploaded correct-flag music (Admin > Config > Theme): {"tracks": [urls], "volume": 0-1}. -#}
+      window.ctfdSolveMusic = {{ solve_music_settings() | tojson }};
   </script>
 
   <script src="{{ url_for('views.themes_beta', theme='ncw2026', path='vendor/gsap.min.js', v='3.13.0') }}" defer></script>
   <script src="{{ url_for('views.themes_beta', theme='ncw2026', path='vendor/CustomEase.min.js', v='3.13.0') }}" defer></script>
   <script src="{{ url_for('views.themes_beta', theme='ncw2026', path='vendor/CustomWiggle.min.js', v='3.13.0') }}" defer></script>
-  <script src="{{ url_for('views.themes_beta', theme='ncw2026', path='js/ncw2026.js', v='7') }}" defer></script>
+  <script src="{{ url_for('views.themes_beta', theme='ncw2026', path='js/ncw2026.js', v='8') }}" defer></script>
 
   <style>
     :root {

@@ -11,6 +11,7 @@ from CTFd.constants import RawEnum
 from CTFd.models import SolutionFiles, Solutions, SolutionUnlocks, db
 from CTFd.schemas.solutions import SolutionSchema
 from CTFd.utils.challenges import get_solve_ids_for_user_id
+from CTFd.utils.challenges.gates import challenge_allowed
 from CTFd.utils.decorators import (
     admins_only,
     authed_only,
@@ -172,6 +173,8 @@ class Solution(Resource):
             if solution.challenge.state == "hidden":
                 abort(404)
             if not can_access_challenge(solution.challenge, user):
+                abort(404)
+            if not challenge_allowed(solution.challenge, user, "view"):
                 abort(404)
 
             # If the solution state is visible we just let it through

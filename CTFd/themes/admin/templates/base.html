@@ -161,6 +161,9 @@
 				<div class="admin-sidebar-heading">System</div>
 				{% if admin_can('config') %}
 					{{ sidebar_link('admin.config', 'Config', 'fas fa-cog') }}
+					{% if admin_event_endpoint is defined %}
+						{{ sidebar_link(admin_event_endpoint, 'Event', 'fas fa-flag-checkered') }}
+					{% endif %}
 				{% endif %}
 				{% for menu in plugin_menu %}
 					{% if request.script_root %}

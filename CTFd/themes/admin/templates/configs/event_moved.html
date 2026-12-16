@@ -1,0 +1,20 @@
+{#- Shown instead of the Time and Pause tabs when the Event page (speedrun plugin) is
+    loaded: event timing has a single home there, next to the game format. -#}
+{% set event_url = url_for(admin_event_endpoint) %}
+<div role="tabpanel" class="tab-pane config-section" id="ctftime">
+	<h5>Start and End Time</h5>
+	<p>
+		Start, End, View After CTF and the scoreboard Freeze Time are edited on
+		<a href="{{ event_url }}">Admin &rarr; Event</a>, next to the game format, so Jeopardy and Speedrun timing
+		are never mixed up.
+	</p>
+	<a class="btn btn-primary" href="{{ event_url }}"><i class="fas fa-flag-checkered mr-1" aria-hidden="true"></i>Open Event settings</a>
+</div>
+<div role="tabpanel" class="tab-pane config-section" id="pause">
+	<h5>Pause</h5>
+	<p>
+		Pausing the CTF is on <a href="{{ event_url }}">Admin &rarr; Event</a> (Jeopardy format). A Speedrun has its
+		own Pause control on the same page.
+	</p>
+	<a class="btn btn-primary" href="{{ event_url }}"><i class="fas fa-flag-checkered mr-1" aria-hidden="true"></i>Open Event settings</a>
+</div>

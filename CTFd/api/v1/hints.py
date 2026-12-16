@@ -10,6 +10,7 @@ from CTFd.constants import RawEnum
 from CTFd.models import Hints, HintUnlocks, db
 from CTFd.schemas.hints import HintSchema
 from CTFd.utils import get_config
+from CTFd.utils.challenges.gates import challenge_allowed, hint_allowed
 from CTFd.utils.decorators import admins_only, during_ctf_time_only
 from CTFd.utils.decorators.visibility import check_challenge_visibility
 from CTFd.utils.helpers.models import build_model_filters
@@ -128,6 +129,12 @@ class Hint(Resource):
 
         user = get_current_user()
         if is_admin() is False and not can_access_challenge(hint.challenge, user):
+            abort(404)
+
+        if is_admin() is False and (
+            not challenge_allowed(hint.challenge, user, "hint")
+            or not hint_allowed(hint, user, "view")
+        ):
             abort(404)
 
         # We allow public accessing of hints if challenges are visible and there is no cost or prerequisites

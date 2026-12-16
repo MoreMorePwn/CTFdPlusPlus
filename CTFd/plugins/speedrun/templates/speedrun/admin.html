@@ -1,0 +1,372 @@
+{% extends "admin/base.html" %}
+
+{#- Admin -> Event: the game format, then ONLY the active format's settings, then the
+    settings both formats share. Rendered by CTFd/plugins/speedrun/api.py:admin_event. -#}
+{% set is_speedrun = game_mode == "speedrun" %}
+
+{% block stylesheets %}
+	<link rel="stylesheet" href="{{ request.script_root }}/plugins/speedrun/assets/admin.css">
+{% endblock %}
+
+{% block content %}
+<div class="jumbotron">
+	<div class="container">
+		<h1>Event</h1>
+		<p class="mb-0">Game format and event timing</p>
+	</div>
+</div>
+
+<div class="container sra" id="sra" data-url-root="{{ request.script_root }}" data-game-mode="{{ game_mode }}">
+	<script type="application/json" id="sra-event">{{ event | tojson }}</script>
+
+	{# ------------------------------------------------------------ game format #}
+	<section class="card sra-card mb-4" aria-labelledby="sra-format-title">
+		<div class="card-header"><h2 class="h5 mb-0" id="sra-format-title">Game format</h2></div>
+		<div class="card-body">
+			<div class="alert alert-danger d-none" id="sra-format-error" role="alert"></div>
+			<div class="sra-format">
+				<div class="btn-group sra-format__switch" role="group" aria-label="Game format">
+					<button type="button" class="btn {{ 'btn-outline-primary' if is_speedrun else 'btn-primary' }}" data-sra-format="jeopardy" aria-pressed="{{ 'false' if is_speedrun else 'true' }}">
+						<i class="fas fa-th mr-1" aria-hidden="true"></i>Jeopardy
+					</button>
+					<button type="button" class="btn {{ 'btn-primary' if is_speedrun else 'btn-outline-primary' }}" data-sra-format="speedrun" aria-pressed="{{ 'true' if is_speedrun else 'false' }}">
+						<i class="fas fa-stopwatch mr-1" aria-hidden="true"></i>Speedrun
+					</button>
+				</div>
+				<p class="sra-format__about mb-0">
+					{% if is_speedrun %}
+						<strong>Speedrun:</strong> one category at a time is drawn at random and only that category is open during its timed wave.
+					{% else %}
+						<strong>Jeopardy:</strong> every visible challenge is open for the whole event, between the Start and End times.
+					{% endif %}
+				</p>
+			</div>
+			<p class="small text-muted mt-3 mb-0">
+				Switch the game format to edit {{ 'Jeopardy' if is_speedrun else 'Speedrun' }} settings.
+			</p>
+		</div>
+	</section>
+
+	{% if is_speedrun %}
+	{# ============================================================== SPEEDRUN #}
+	<div class="row">
+		{# ----------------------------------------------------------- live state #}
+		<div class="col-lg-5 mb-4">
+			<section class="card sra-card" aria-labelledby="sra-live-title">
+				<div class="card-header d-flex align-items-center">
+					<h2 class="h5 mb-0" id="sra-live-title">Speedrun: live state</h2>
+					<span class="ml-auto sra-dot" id="sra-sync" title="Last update"></span>
+				</div>
+				<div class="card-body">
+					<div class="sra-phase">
+						<span class="badge sra-badge" id="sra-status">&hellip;</span>
+						<span class="badge badge-warning d-none" id="sra-paused"><i class="fas fa-pause mr-1" aria-hidden="true"></i>Paused</span>
+					</div>
+					<p class="sra-phase-label" id="sra-phase-label">Loading&hellip;</p>
+					<p class="sra-countdown" id="sra-countdown" role="timer" aria-live="off">--:--</p>
+					<p class="text-muted small mb-3" id="sra-countdown-hint"></p>
+
+					<dl class="row sra-facts mb-0">
+						<dt class="col-5">Wave</dt><dd class="col-7" id="sra-now-wave">&ndash;</dd>
+						<dt class="col-5">Category</dt><dd class="col-7" id="sra-category">&ndash;</dd>
+						<dt class="col-5">Upcoming</dt><dd class="col-7" id="sra-upcoming">&ndash;</dd>
+						<dt class="col-5">Starts (T)</dt><dd class="col-7" id="sra-start">&ndash;</dd>
+						<dt class="col-5">Phase ends</dt><dd class="col-7" id="sra-ends">&ndash;</dd>
+						<dt class="col-5">Next hint</dt><dd class="col-7" id="sra-hint">&ndash;</dd>
+					</dl>
+
+					<h3 class="h6 mt-3">Timeline</h3>
+					<ol class="sra-timeline" id="sra-timeline" aria-label="Waves"></ol>
+
+					<h3 class="h6 mt-3">Remaining pool <small class="text-muted" id="sra-remaining-note"></small></h3>
+					<div id="sra-remaining" class="sra-chips"></div>
+				</div>
+			</section>
+		</div>
+
+		{# ------------------------------------------------------------- controls #}
+		<div class="col-lg-7 mb-4">
+			<section class="card sra-card" aria-labelledby="sra-controls-title">
+				<div class="card-header"><h2 class="h5 mb-0" id="sra-controls-title">Speedrun: controls</h2></div>
+				<div class="card-body">
+					<div class="alert alert-danger d-none" id="sra-control-error" role="alert"></div>
+					<div class="alert alert-success d-none" id="sra-control-ok" role="status"></div>
+
+					<div class="form-group">
+						<label for="sra-schedule-at">Start time (T): wave 1 opens</label>
+						<div class="input-group">
+							<input type="datetime-local" class="form-control" id="sra-schedule-at" step="1" aria-describedby="sra-schedule-utc">
+							<div class="input-group-append">
+								<button type="button" class="btn btn-outline-primary" data-sra-action="schedule">
+									<i class="far fa-calendar-check mr-1" aria-hidden="true"></i>Schedule
+								</button>
+							</div>
+						</div>
+						<small class="form-text text-muted" id="sra-schedule-utc" data-sra-tz>Your local time; sent as UTC.</small>
+					</div>
+
+					<div class="form-group">
+						<span class="d-block mb-2">Run</span>
+						<div class="sra-buttons">
+							<button type="button" class="btn btn-primary" data-sra-action="start">
+								<i class="fas fa-play mr-1" aria-hidden="true"></i>Start now
+							</button>
+							<button type="button" class="btn btn-outline-warning" data-sra-action="pause">
+								<i class="fas fa-pause mr-1" aria-hidden="true"></i>Pause
+							</button>
+							<button type="button" class="btn btn-outline-success" data-sra-action="resume">
+								<i class="fas fa-play-circle mr-1" aria-hidden="true"></i>Resume
+							</button>
+							<button type="button" class="btn btn-outline-secondary" data-sra-action="pass">
+								<i class="fas fa-forward mr-1" aria-hidden="true"></i>Pass
+							</button>
+						</div>
+						<small class="form-text text-muted" id="sra-start-hint"></small>
+					</div>
+
+					<div class="form-group">
+						<label for="sra-extend-min">Extend the current phase</label>
+						<div class="input-group sra-narrow">
+							<input type="number" class="form-control" id="sra-extend-min" min="0.1" step="any" value="5">
+							<div class="input-group-append">
+								<span class="input-group-text">min</span>
+								<button type="button" class="btn btn-outline-primary" data-sra-action="extend">
+									<i class="fas fa-hourglass-half mr-1" aria-hidden="true"></i>Extend
+								</button>
+							</div>
+						</div>
+					</div>
+
+					<div class="form-group">
+						<label for="sra-force-cat">Force the next category</label>
+						<div class="input-group">
+							<select class="form-control custom-select" id="sra-force-cat" aria-describedby="sra-force-help"></select>
+							<div class="input-group-append">
+								<button type="button" class="btn btn-outline-primary" data-sra-action="force">
+									<i class="fas fa-bullseye mr-1" aria-hidden="true"></i>Force next
+								</button>
+							</div>
+						</div>
+						<small class="form-text text-muted" id="sra-force-help">The draw still plays and lands on it. A category already revealed in this lead-in or rest is replaced and the draw runs again.</small>
+					</div>
+
+					<hr>
+					<div class="d-flex flex-wrap align-items-center sra-danger">
+						<div class="mr-3 mb-2">
+							<strong>Reset</strong>
+							<div class="small text-muted">Back to idle and clear the schedule. Solves are kept.</div>
+						</div>
+						<button type="button" class="btn btn-outline-danger ml-auto mb-2" data-sra-action="reset">
+							<i class="fas fa-undo mr-1" aria-hidden="true"></i>Reset
+						</button>
+					</div>
+				</div>
+			</section>
+		</div>
+	</div>
+
+	{# ------------------------------------------------------ speedrun settings #}
+	<section class="card sra-card mb-4" aria-labelledby="sra-settings-title">
+		<div class="card-header"><h2 class="h5 mb-0" id="sra-settings-title">Speedrun: settings</h2></div>
+		<div class="card-body">
+			<div class="alert alert-danger d-none" id="sra-settings-error" role="alert"></div>
+			<div class="alert alert-success d-none" id="sra-settings-ok" role="status"></div>
+
+			<form id="sra-settings" novalidate>
+				<div class="form-row">
+					<div class="col-sm-6 col-xl-3 form-group">
+						<label for="sra-set-lead">Lead-in</label>
+						<div class="input-group">
+							<input type="number" class="form-control" id="sra-set-lead" min="0" step="any" required>
+							<div class="input-group-append"><span class="input-group-text">min</span></div>
+						</div>
+						<small class="form-text text-muted" data-sra-secs="sra-set-lead"></small>
+					</div>
+					<div class="col-sm-6 col-xl-3 form-group">
+						<label for="sra-set-wave">Wave</label>
+						<div class="input-group">
+							<input type="number" class="form-control" id="sra-set-wave" min="0.05" step="any" required>
+							<div class="input-group-append"><span class="input-group-text">min</span></div>
+						</div>
+						<small class="form-text text-muted" data-sra-secs="sra-set-wave"></small>
+					</div>
+					<div class="col-sm-6 col-xl-3 form-group">
+						<label for="sra-set-rest">Rest</label>
+						<div class="input-group">
+							<input type="number" class="form-control" id="sra-set-rest" min="0" step="any" required>
+							<div class="input-group-append"><span class="input-group-text">min</span></div>
+						</div>
+						<small class="form-text text-muted" data-sra-secs="sra-set-rest"></small>
+					</div>
+					<div class="col-sm-6 col-xl-3 form-group">
+						<label for="sra-set-spin">Draw animation</label>
+						<div class="input-group">
+							<input type="number" class="form-control" id="sra-set-spin" min="0" max="120" step="0.5" required>
+							<div class="input-group-append"><span class="input-group-text">s</span></div>
+						</div>
+					</div>
+				</div>
+
+				<fieldset class="form-group" id="sra-bonus-group" aria-describedby="sra-bonus-help">
+					<legend class="col-form-label font-weight-bold pt-0">Solve bonuses</legend>
+					<div class="form-row">
+						{% for n, label in [(1, "1st"), (2, "2nd"), (3, "3rd")] %}
+						<div class="col-sm-4 mb-2">
+							<label for="sra-bonus-{{ n }}">{{ label }} solve bonus</label>
+							<div class="input-group">
+								<input type="number" class="form-control" id="sra-bonus-{{ n }}" min="0" step="1" value="0" data-sra-bonus="{{ n - 1 }}">
+								<div class="input-group-append"><span class="input-group-text">points</span></div>
+							</div>
+						</div>
+						{% endfor %}
+					</div>
+					<small class="form-text text-muted mt-0" id="sra-bonus-help">
+						Extra points for the first three teams (or users) to solve each challenge; 0 = off.
+						Paid as awards named '1st solve: &lt;challenge&gt;'.
+					</small>
+				</fieldset>
+
+				<div class="form-group">
+					<span class="d-block mb-1 font-weight-bold" id="sra-marks-label">Hint release marks</span>
+					<small class="form-text text-muted mt-0 mb-2">
+						Minutes from the start of each wave (the clock stops while paused). Hint 1 of every challenge opens at the first mark, hint 2 at the second, and so on;
+						extra hints use the last mark. A hint is never released if the challenge was already solved before its mark. No marks: hints behave as usual.
+					</small>
+					<ol class="sra-marks list-unstyled mb-2" id="sra-marks" aria-labelledby="sra-marks-label"></ol>
+					<button type="button" class="btn btn-sm btn-outline-secondary" id="sra-mark-add">
+						<i class="fas fa-plus mr-1" aria-hidden="true"></i>Add mark
+					</button>
+				</div>
+
+				<div class="form-group custom-control custom-switch">
+					<input type="checkbox" class="custom-control-input" id="sra-fastsolve">
+					<label class="custom-control-label" for="sra-fastsolve">Skip the anti-cheat fast-solve detector in speedrun mode</label>
+				</div>
+
+				<h3 class="h6 mt-4">Categories</h3>
+				<p class="small text-muted">
+					Excluded categories are never drawn. Leave an override empty to use the global wave and rest length;
+					the rest override applies to the rest after that category's wave.
+				</p>
+				<div class="table-responsive">
+					<table class="table table-sm sra-cats">
+						<thead>
+							<tr>
+								<th scope="col">Category</th>
+								<th scope="col" class="text-right">Visible</th>
+								<th scope="col" class="text-center">Exclude</th>
+								<th scope="col">Wave (min)</th>
+								<th scope="col">Rest after (min)</th>
+							</tr>
+						</thead>
+						<tbody id="sra-cats"></tbody>
+					</table>
+				</div>
+
+				<button type="submit" class="btn btn-primary" id="sra-save">
+					<i class="fas fa-save mr-1" aria-hidden="true"></i>Save speedrun settings
+				</button>
+			</form>
+		</div>
+	</section>
+
+	{% else %}
+	{# ============================================================== JEOPARDY #}
+	<section class="card sra-card mb-4" id="sra-jeop" aria-labelledby="sra-jeop-title">
+		<div class="card-header"><h2 class="h5 mb-0" id="sra-jeop-title">Jeopardy: event timing</h2></div>
+		<div class="card-body">
+			<div class="alert alert-danger d-none" id="sra-jeop-error" role="alert"></div>
+			<div class="alert alert-success d-none" id="sra-jeop-ok" role="status"></div>
+			<p class="small text-muted" data-sra-tz>Times are in your browser's time zone and stored as UTC.</p>
+
+			<form id="sra-jeop-form" novalidate>
+				<div class="form-row">
+					<div class="col-lg-6 form-group">
+						<label for="sra-jeop-start">Start</label>
+						<div class="input-group">
+							<input type="datetime-local" class="form-control" id="sra-jeop-start" step="1" data-sra-time="start" aria-describedby="sra-jeop-start-help">
+							<div class="input-group-append">
+								<button type="button" class="btn btn-outline-secondary" data-sra-clear="sra-jeop-start">Clear</button>
+							</div>
+						</div>
+						<small class="form-text text-muted" id="sra-jeop-start-help" data-sra-utc="sra-jeop-start">Empty: challenges are open as soon as they are visible.</small>
+					</div>
+					<div class="col-lg-6 form-group">
+						<label for="sra-jeop-end">End</label>
+						<div class="input-group">
+							<input type="datetime-local" class="form-control" id="sra-jeop-end" step="1" data-sra-time="end" aria-describedby="sra-jeop-end-help">
+							<div class="input-group-append">
+								<button type="button" class="btn btn-outline-secondary" data-sra-clear="sra-jeop-end">Clear</button>
+							</div>
+						</div>
+						<small class="form-text text-muted" id="sra-jeop-end-help" data-sra-utc="sra-jeop-end">Empty: the event never closes.</small>
+					</div>
+				</div>
+
+				<div class="form-group custom-control custom-checkbox">
+					<input type="checkbox" class="custom-control-input" id="sra-jeop-view-after">
+					<label class="custom-control-label" for="sra-jeop-view-after">
+						View after CTF
+						<small class="form-text text-muted mt-0">Challenges stay viewable after the End time, but no new submissions are recorded.</small>
+					</label>
+				</div>
+
+				<button type="submit" class="btn btn-primary" id="sra-jeop-save">
+					<i class="fas fa-save mr-1" aria-hidden="true"></i>Save timing
+				</button>
+			</form>
+
+			<hr>
+			<div class="custom-control custom-switch">
+				<input type="checkbox" class="custom-control-input" id="sra-jeop-paused" aria-describedby="sra-jeop-paused-help">
+				<label class="custom-control-label" for="sra-jeop-paused">Pause the CTF</label>
+			</div>
+			<small class="form-text text-muted" id="sra-jeop-paused-help">Players cannot submit answers while paused; challenges can still be viewed. Applied immediately.</small>
+		</div>
+	</section>
+	{% endif %}
+
+	{# ================================================================ SHARED #}
+	<section class="card sra-card mb-5" id="sra-shared" aria-labelledby="sra-shared-title">
+		<div class="card-header"><h2 class="h5 mb-0" id="sra-shared-title">Scoreboard</h2></div>
+		<div class="card-body">
+			<div class="alert alert-danger d-none" id="sra-freeze-error" role="alert"></div>
+			<div class="alert alert-success d-none" id="sra-freeze-ok" role="status"></div>
+			<div class="form-group mb-0">
+				<label for="sra-freeze">Freeze time</label>
+				<div class="input-group sra-wide">
+					<input type="datetime-local" class="form-control" id="sra-freeze" step="1" data-sra-time="freeze" aria-describedby="sra-freeze-help">
+					<div class="input-group-append">
+						<button type="button" class="btn btn-outline-secondary" data-sra-clear="sra-freeze">Clear</button>
+						<button type="button" class="btn btn-primary" id="sra-freeze-save">Save</button>
+					</div>
+				</div>
+				<small class="form-text text-muted" id="sra-freeze-help" data-sra-utc="sra-freeze">
+					Solves after this time are hidden from players' scoreboard (both formats). Empty: no freeze.
+				</small>
+			</div>
+		</div>
+	</section>
+</div>
+
+{# One confirmation dialog shared by the format switch, Pass, Reset and Force. #}
+<div class="modal fade" id="sra-confirm" tabindex="-1" role="dialog" aria-labelledby="sra-confirm-title" aria-hidden="true">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="sra-confirm-title">Are you sure?</h5>
+				<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+			</div>
+			<div class="modal-body" id="sra-confirm-body"></div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+				<button type="button" class="btn btn-danger" id="sra-confirm-ok">Confirm</button>
+			</div>
+		</div>
+	</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+	<script defer src="{{ request.script_root }}/plugins/speedrun/assets/admin.js"></script>
+{% endblock %}

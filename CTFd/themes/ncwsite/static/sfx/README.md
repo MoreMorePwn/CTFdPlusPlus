@@ -17,6 +17,10 @@ splash, hit and stinger sounds, follows the volume slider and fades out
 when the splash is dismissed. `splash`, `hit` and `stinger` only play if no
 `victory` file loads.
 
+Admins can override the victory track without touching this folder: tracks
+uploaded in Admin > Config > Theme > Solve music replace the manifest's
+`victory` entries (random pick, scaled by the volume set there).
+
 ## Current sounds
 
 Every file is mono MP3 (44.1 kHz; 96 kbps, 128 kbps for `victory`). MP3 is
@@ -43,6 +47,10 @@ the victory tracks measure about -16 LUFS integrated.
 | `stinger` | The splash settles (only without `victory`) | `coins.mp3` | `handleCoins2` (RPG Audio) |
 | `dismiss` | The splash is dismissed | `whoosh.mp3` | `cloth2` (RPG Audio) |
 | `miss` | A wrong flag is submitted | `thud-nope.mp3` | `impactWood_heavy_003` (Impact Sounds) + `jingles_PIZZI04` falling minor third (Music Jingles) |
+| `spin_start` | A speedrun category draw starts (any picker) | `whoosh.mp3` | reused, see `dismiss` |
+| `spin_tick` | Each item/peg passing the pointer during the draw (throttled) | `knock-light.mp3` | reused, see `tab` |
+| `spin_land` | The draw stops on a category | `latch.mp3` | reused, see `toggle` |
+| `spin_reveal` | Chime right after it stops | `coins.mp3` | reused, see `stinger` |
 
 ## Sources and licences
 

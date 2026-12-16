@@ -28,6 +28,10 @@ loudness-normalized and given a short fade-out. **The MP3s are gitignored** and
 are not in the repository: copy them into this folder on the server that runs
 the event. Without them the splash uses the synthesized sounds.
 
+Admins can override the victory track without touching this folder: tracks
+uploaded in Admin > Config > Theme > Solve music replace the manifest's
+`victory` entries (random pick, scaled by the volume set there).
+
 | Name | When it plays |
 | --- | --- |
 | `move` | The selector moves to a menu item |

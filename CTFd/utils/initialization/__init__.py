@@ -91,6 +91,12 @@ def init_template_globals(app):
     )
     from CTFd.utils.countries import get_countries, lookup_country_code
     from CTFd.utils.countries.geoip import lookup_ip_address, lookup_ip_address_city
+    from CTFd.utils.solve_music import (
+        get_solve_music,
+        get_solve_music_volume,
+        solve_music_settings,
+        solve_music_urls,
+    )
 
     app.jinja_env.globals.update(config=config)
     app.jinja_env.globals.update(get_pages=get_pages)
@@ -132,6 +138,11 @@ def init_template_globals(app):
     app.jinja_env.globals.update(get_current_team_attrs=get_current_team_attrs)
     app.jinja_env.globals.update(get_ip=get_ip)
     app.jinja_env.globals.update(get_locale=get_locale)
+    # Admin-uploaded correct-flag music for themes that support it.
+    app.jinja_env.globals.update(solve_music_urls=solve_music_urls)
+    app.jinja_env.globals.update(solve_music_settings=solve_music_settings)
+    app.jinja_env.globals.update(get_solve_music=get_solve_music)
+    app.jinja_env.globals.update(get_solve_music_volume=get_solve_music_volume)
     # TODO: CTFd 4.0 utcnow is deprecated and we should either update this to return TZ aware or rename entirely
     app.jinja_env.globals.update(utcnow=datetime.datetime.utcnow)
     app.jinja_env.globals.update(Assets=Assets)

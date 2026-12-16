@@ -1,0 +1,196 @@
+/* =============================================================================
+   ncwsite skin for the speedrun plugin (CTFd/plugins/speedrun/assets/speedrun.css):
+   --sr-* variables (cave-black and parchment, rust and ember), plus the styles of
+   ncwsite's own "wheel" picker (js/speedrun-wheel.js, chosen by the
+   <meta name="speedrun-picker" content="wheel"> in base.html).
+   Linked from base.html after {{ Plugins.styles }}; harmless when the plugin is off.
+   ========================================================================== */
+
+body.cv {
+  --sr-font: var(--cv-body);
+  --sr-font-display: var(--cv-sub);
+  --sr-font-num: var(--cv-sub);
+  --sr-weight-strong: 800;
+  --sr-tracking-kicker: 0.16em;
+  --sr-radius: var(--cv-radius-slab);
+  --sr-timer-size: 1.45rem;
+
+  --sr-banner-bg: linear-gradient(180deg, rgba(42, 29, 20, 0.97), rgba(13, 9, 7, 0.98));
+  --sr-banner-fg: var(--cv-parchment);
+  --sr-banner-border: var(--cv-amber-line);
+  --sr-banner-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+  --sr-muted: rgba(241, 233, 207, 0.66);
+  --sr-accent: var(--cv-rust);
+  --sr-accent-fg: var(--cv-cream);
+  --sr-link: var(--cv-torch);
+  --sr-chip-wave-bg: var(--cv-rust);
+  --sr-chip-wave-fg: var(--cv-cream);
+  --sr-chip-lead-bg: var(--cv-ember);
+  --sr-chip-lead-fg: var(--cv-plaque-ink);
+  --sr-chip-rest-bg: var(--cv-parchment);
+  --sr-chip-rest-fg: var(--cv-plaque-ink);
+  --sr-chip-wait-bg: rgba(241, 233, 207, 0.12);
+  --sr-chip-wait-fg: var(--cv-parchment);
+  --sr-chip-ended-bg: var(--cv-gold);
+  --sr-chip-ended-fg: var(--cv-plaque-ink);
+  --sr-paused: var(--cv-hazard);
+  --sr-paused-fg: #1a120c;
+  --sr-paused-text: var(--cv-hazard);
+  --sr-bonus: var(--cv-gold);
+  --sr-urgent: var(--cv-flame);
+  --sr-progress: linear-gradient(90deg, var(--cv-flame), var(--cv-gold));
+  --sr-progress-track: rgba(255, 207, 138, 0.1);
+
+  --sr-empty-bg: var(--cv-slab-bg);
+  --sr-empty-bg-solid: #2a1d14;
+  --sr-empty-fg: var(--cv-ink);
+  --sr-empty-border: var(--cv-slab-line);
+  --sr-empty-shadow: inset 0 1px 0 var(--cv-slab-glint), 0 18px 40px rgba(0, 0, 0, 0.45);
+  --sr-empty-accent: var(--cv-ember);
+  --sr-empty-title-size: clamp(1.6rem, 4vw, 2.6rem);
+
+  --sr-overlay-bg: radial-gradient(ellipse at 50% 45%, rgba(84, 38, 12, 0.97), rgba(13, 9, 7, 0.99) 62%);
+  --sr-overlay-fg: var(--cv-parchment);
+  --sr-overlay-muted: rgba(241, 233, 207, 0.72);
+  --sr-overlay-accent: var(--cv-gold);
+  --sr-wheel-glow: 0 0 70px rgba(255, 138, 60, 0.35);
+  --sr-wheel-size: min(74vmin, 520px);
+  /* if a skin switches the picker to "shuffle" or "slot" */
+  --sr-pick-highlight: var(--cv-gold);
+  --sr-pick-highlight-fg: var(--cv-plaque-ink);
+  --sr-pick-card-bg: rgba(42, 29, 20, 0.96);
+  --sr-pick-card-border: var(--cv-amber-line);
+  --sr-slot-frame: #7b5642;
+  --sr-slot-bg: linear-gradient(180deg, #1a120c, #3a2416 50%, #1a120c);
+  --sr-slot-shade: rgba(13, 9, 7, 0.88);
+  --sr-wheel-shadow: rgba(0, 0, 0, 0.45);
+
+  --sr-wheel-rim: #2a1d14;
+  --sr-wheel-rim-hi: #7b5642;
+  --sr-wheel-rim-line: #1a120c;
+  --sr-wheel-bulb: var(--cv-gold);
+  --sr-wheel-bulb-alt: var(--cv-ember);
+  --sr-wheel-bulb-glow: rgba(255, 160, 70, 0.95);
+  --sr-wheel-hub: #8a5a1f;
+  --sr-wheel-hub-hi: var(--cv-gold);
+  --sr-wheel-hub-ring: #2a1d14;
+  --sr-wheel-pointer: var(--cv-rust);
+  --sr-wheel-pointer-hi: var(--cv-rust-hi);
+  --sr-wheel-pointer-line: #2a1d14;
+  --sr-wheel-peg: var(--cv-parchment);
+  --sr-seg-line: rgba(241, 233, 207, 0.75);
+  --sr-seg-ink: var(--cv-cream);
+  --sr-seg-ink-outline: rgba(26, 18, 12, 0.7);
+  --sr-seg-1: #b23a2a; /* rust */
+  --sr-seg-2: #b8812a; /* ochre */
+  --sr-seg-3: #56702f; /* moss */
+  --sr-seg-4: #3d5a6b; /* slate pool */
+  --sr-seg-5: #6d3b57; /* cave plum */
+  --sr-seg-6: #2f6f68; /* verdigris */
+  --sr-seg-7: #d2622a; /* ember */
+  --sr-seg-8: #5c3f2f; /* umber */
+  --sr-seg-win-glow: rgba(255, 210, 92, 0.95);
+}
+
+/* Daylight: parchment bar, carved ink. */
+[data-bs-theme="light"] body.cv {
+  --sr-banner-bg: linear-gradient(180deg, rgba(255, 249, 234, 0.97), rgba(239, 226, 198, 0.98));
+  --sr-banner-fg: var(--cv-plaque-ink);
+  --sr-banner-border: rgba(120, 72, 30, 0.3);
+  --sr-banner-shadow: 0 -8px 24px rgba(80, 45, 15, 0.18);
+  --sr-muted: rgba(42, 29, 20, 0.66);
+  --sr-link: #a3321f;
+  --sr-chip-rest-bg: var(--cv-plaque-ink);
+  --sr-chip-rest-fg: var(--cv-parchment);
+  --sr-chip-wait-bg: rgba(42, 29, 20, 0.1);
+  --sr-chip-wait-fg: var(--cv-plaque-ink);
+  --sr-progress-track: rgba(120, 72, 30, 0.14);
+  --sr-empty-shadow: inset 0 1px 0 var(--cv-slab-glint), 0 14px 30px rgba(80, 45, 15, 0.18);
+  --sr-empty-accent: #a3321f;
+  --sr-empty-bg-solid: #fff9ea;
+  --sr-paused-text: #8a5a00;
+  --sr-bonus: #a3321f;
+}
+
+/* Paused: the hazard stripe from the challenge dialog marches along the progress track. */
+body.cv .sr-banner--paused {
+  --sr-progress-track: repeating-linear-gradient(-45deg, var(--cv-hazard) 0 8px, #1a120c 8px 16px);
+  --sr-progress-h: 4px;
+}
+
+/* Paused screen: the hazard stripe from the challenge dialog across the top of the slab. */
+body.cv .sr-empty--paused { border-color: var(--cv-hazard); overflow: hidden; }
+body.cv .sr-empty--paused::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, var(--cv-hazard) 0 12px, #1a120c 12px 24px);
+}
+
+/* Empty states keep the little cave wheel as their mark. */
+body.cv .sr-empty:not(.sr-empty--paused):not(.sr-empty--ended) .sr-empty__glyph {
+  border-radius: 50%;
+  background:
+    conic-gradient(var(--sr-seg-1) 0 45deg, var(--sr-seg-2) 0 90deg, var(--sr-seg-3) 0 135deg, var(--sr-seg-4) 0 180deg,
+      var(--sr-seg-5) 0 225deg, var(--sr-seg-6) 0 270deg, var(--sr-seg-7) 0 315deg, var(--sr-seg-8) 0 360deg);
+  box-shadow: 0 0 0 4px var(--sr-wheel-rim-hi), 0 0 0 6px var(--sr-wheel-rim-line);
+}
+
+/* -------------------------------------------------------- the wheel picker */
+.sr-wheel {
+  width: var(--sr-wheel-size);
+  max-width: 100%;
+  filter: drop-shadow(var(--sr-wheel-glow));
+}
+.sr-wheel__svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.sr-wheel__stop--rim { stop-color: var(--sr-wheel-rim); }
+.sr-wheel__stop--rim-hi { stop-color: var(--sr-wheel-rim-hi); }
+.sr-wheel__stop--hub { stop-color: var(--sr-wheel-hub); }
+.sr-wheel__stop--hub-hi { stop-color: var(--sr-wheel-hub-hi); }
+.sr-wheel__stop--ptr { stop-color: var(--sr-wheel-pointer); }
+.sr-wheel__stop--ptr-hi { stop-color: var(--sr-wheel-pointer-hi); }
+
+.sr-wheel__shadow { fill: var(--sr-wheel-shadow); }
+.sr-wheel__rim { stroke: var(--sr-wheel-rim-line); stroke-width: 2; }
+.sr-wheel__rim-inner { fill: none; stroke: var(--sr-wheel-rim-line); stroke-width: 3; }
+.sr-wheel__bulb {
+  fill: var(--sr-wheel-bulb);
+  stroke: var(--sr-wheel-rim-line);
+  stroke-width: 0.6;
+  filter: drop-shadow(0 0 2px var(--sr-wheel-bulb-glow));
+}
+.sr-wheel__bulb--alt { fill: var(--sr-wheel-bulb-alt); }
+.sr-wheel__face { stroke: var(--sr-seg-line); stroke-width: 1.2; stroke-linejoin: round; }
+.sr-wheel__label {
+  fill: var(--sr-seg-ink);
+  font-family: var(--cv-sub);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  paint-order: stroke;
+  stroke: var(--sr-seg-ink-outline);
+  stroke-width: 1.6px;
+  stroke-linejoin: round;
+}
+.sr-wheel__gloss { pointer-events: none; }
+.sr-wheel__peg { fill: var(--sr-wheel-peg); stroke: var(--sr-wheel-rim-line); stroke-width: 0.6; }
+.sr-wheel__hub-ring { fill: var(--sr-wheel-hub-ring); }
+.sr-wheel__hub { stroke: var(--sr-wheel-hub-ring); stroke-width: 1; }
+.sr-wheel__hub-cap { fill: var(--sr-wheel-hub-ring); opacity: 0.85; }
+.sr-wheel__pointer { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+.sr-wheel__pointer-body { stroke: var(--sr-wheel-pointer-line); stroke-width: 1.6; stroke-linejoin: round; }
+.sr-wheel__pointer-pin { fill: var(--sr-wheel-hub-hi); stroke: var(--sr-wheel-pointer-line); stroke-width: 1.2; }
+
+/* Running lights while it spins, steady glow once it lands. */
+.sr-pick:not(.sr-pick--still) .sr-wheel:not(.sr-wheel--landed) .sr-wheel__bulb { animation: sr-wheel-bulb 0.5s steps(2, jump-none) infinite; }
+.sr-pick:not(.sr-pick--still) .sr-wheel:not(.sr-wheel--landed) .sr-wheel__bulb--alt { animation-delay: -0.25s; }
+.sr-wheel--landed .sr-wheel__seg:not(.sr-wheel__seg--win) { filter: brightness(0.55) saturate(0.75); transition: filter 0.5s ease; }
+.sr-wheel__seg--win .sr-wheel__face {
+  stroke: var(--sr-seg-win-glow);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 6px var(--sr-seg-win-glow));
+}
+@keyframes sr-wheel-bulb { 0% { opacity: 1; } 100% { opacity: 0.35; } }
+@media (max-height: 560px) { .sr-wheel { --sr-wheel-size: min(56vmin, 360px); } }
+@media (prefers-reduced-motion: reduce) { .sr-wheel__bulb { animation: none !important; } }

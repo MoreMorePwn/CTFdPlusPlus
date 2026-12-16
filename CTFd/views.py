@@ -40,6 +40,7 @@ from CTFd.utils import user as current_user
 from CTFd.utils import validators
 from CTFd.utils.anti_cheat import track_challenge_file_download
 from CTFd.utils.admin_permissions import current_user_can_access_admin_permission
+from CTFd.utils.challenges.gates import challenge_allowed
 from CTFd.utils.config import can_send_mail, is_setup, is_teams_mode
 from CTFd.utils.config.pages import build_markdown, get_page
 from CTFd.utils.config.visibility import challenges_visible
@@ -78,6 +79,10 @@ def setup():
             set_config("ctf_name", ctf_name)
             set_config("ctf_description", ctf_description)
             set_config("user_mode", user_mode)
+            game_mode = request.form.get("game_mode", "jeopardy")
+            if game_mode not in ("jeopardy", "speedrun"):
+                game_mode = "jeopardy"
+            set_config("game_mode", game_mode)
 
             # Settings
             challenge_visibility = ChallengeVisibilityTypes(
@@ -412,6 +417,8 @@ def files(path):
                 user = get_current_user()
                 if not can_access_challenge(f.challenge, user):
                     abort(404)
+                if not challenge_allowed(f.challenge, user, "file"):
+                    abort(404)
         else:
             # User cannot view challenges based on challenge visibility
             # e.g. ctf requires registration but user isn't authed or
@@ -475,6 +482,11 @@ def files(path):
             if user.type != "admin" and not can_access_challenge(f.challenge, user):
                 abort(404)
 
+            if user.type != "admin" and not challenge_allowed(
+                f.challenge, user, "file"
+            ):
+                abort(404)
+
     elif f.type == "solution":
         s = Solutions.query.filter_by(id=f.solution_id).first_or_404()
         if s.state != "visible" or s.challenge.state != "visible":
@@ -486,6 +498,10 @@ def files(path):
         user = get_current_user()
         if current_user.is_admin() is False and not can_access_challenge(
             s.challenge, user
+        ):
+            abort(404)
+        if current_user.is_admin() is False and not challenge_allowed(
+            s.challenge, user, "file"
         ):
             abort(404)
     elif f.type == "submission":

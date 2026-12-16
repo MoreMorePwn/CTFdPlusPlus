@@ -1663,7 +1663,11 @@ body.cv .modal-content.cv-dialog {
 .cv-pass__glyph { position: absolute; right: 14px; bottom: 10px; width: 52px; opacity: 0.4; }
 .cv-pass__cast { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding-top: 1rem; }
 .cv-pass__mascot { width: min(100%, 230px); height: auto; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6)); animation: cv-bob 4s ease-in-out infinite; }
-.cv-pass__cast .cv-bubble { align-self: flex-start; }
+.cv-pass__cast .cv-bubble { position: relative; z-index: 1; align-self: center; max-width: 15rem; text-align: center;
+  /* the mascot art has ~11% empty space above the hair: pull the bubble down to it */
+  margin-bottom: -1.75rem; }
+/* Tail centred, pointing straight down at the explorer's head below the bubble. */
+.cv-pass__cast .cv-bubble::after { left: 50%; margin-left: -8px; }
 .cv-pass__actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1.5rem; }
 .cv-pass__link { font-weight: 600; }
 .cv-pass__switch, .cv-pass__legal, .cv-pass__hint { margin: 1.25rem 0 0; text-align: center; color: var(--cv-ink-soft); }
@@ -1932,6 +1936,7 @@ body.cv .cv-search__go { padding-inline: 1.2rem; }
 .cv-lost__mascot { width: min(100%, 300px); filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6)); animation: cv-bob 4s ease-in-out infinite; }
 .cv-lost__glyph { position: absolute; right: 8%; bottom: 6%; width: 70px; opacity: 0.55; filter: drop-shadow(0 0 6px rgba(255, 90, 40, 0.8)); }
 .cv-lost__cast .cv-bubble { align-self: center; }
+.cv-lost__cast .cv-bubble::after { left: 50%; margin-left: -8px; }
 @media (max-width: 767.98px) {
   .cv-lost__inner { grid-template-columns: minmax(0, 1fr); }
   .cv-lost__mascot { width: 200px; }

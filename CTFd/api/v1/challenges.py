@@ -58,6 +58,12 @@ from CTFd.utils.challenges import (
     get_solve_ids_for_user_id,
     get_solves_for_challenge_id,
 )
+from CTFd.utils.challenges.gates import (
+    challenge_allowed,
+    filter_allowed_challenges,
+    hint_allowed,
+)
+from CTFd.utils.challenges.solve_listeners import notify_solve_listeners
 from CTFd.utils.challenge_values import (
     get_public_challenge_value,
     public_challenge_view,
@@ -227,6 +233,8 @@ class ChallengeList(Resource):
             blocked = blocked_challenge_ids(user.account_id if user else None)
             if blocked:
                 chal_q = [c for c in chal_q if c.id not in blocked]
+        if not is_admin():
+            chal_q = filter_allowed_challenges(chal_q, user, "list")
 
         # Iterate through the list of challenges, adding to the object which
         # will be JSONified back to the client
@@ -390,6 +398,8 @@ class Challenge(Resource):
                 abort(404)
             if current and is_challenge_blocked(current.account_id, chal.id):
                 abort(404)
+            if not challenge_allowed(chal, current, "view"):
+                abort(404)
 
         try:
             chal_class = get_chal_class(chal.type)
@@ -503,7 +513,11 @@ class Challenge(Resource):
         else:
             files = [url_for("views.files", path=f.location) for f in chal.files]
 
+        hint_viewer = get_current_user() if authed() else None
         for hint in Hints.query.filter_by(challenge_id=chal.id).all():
+            # Gated hints (e.g. not released yet) are omitted entirely
+            if not is_admin() and not hint_allowed(hint, hint_viewer, "view"):
+                continue
             if hint.id in unlocked_hints or ctf_ended():
                 hints.append(
                     {
@@ -778,6 +792,9 @@ class ChallengeAttempt(Resource):
         if is_challenge_blocked(user.account_id, challenge.id):
             abort(404)
 
+        if not is_admin() and not challenge_allowed(challenge, user, "attempt"):
+            abort(404)
+
         if challenge.requirements:
             requirements = challenge.requirements.get("prerequisites", [])
             solve_ids = (
@@ -1004,6 +1021,7 @@ class ChallengeAttempt(Resource):
                                 },
                             }
 
+                        notify_solve_listeners(challenge, user, team)
                         clear_standings()
                         clear_challenges()
 
@@ -1161,6 +1179,9 @@ class ChallengeSolves(Resource):
 
         user = get_current_user()
         if is_admin() is False and not can_access_challenge(challenge, user):
+            abort(404)
+
+        if is_admin() is False and not challenge_allowed(challenge, user, "view"):
             abort(404)
 
         freeze = get_config("freeze")
@@ -1337,6 +1358,9 @@ class ChallengeRatings(Resource):
         if not is_admin() and not can_access_challenge(challenge, user):
             abort(404)
 
+        if not is_admin() and not challenge_allowed(challenge, user, "view"):
+            abort(404)
+
         # Check if user/team has solved this challenge (only allow rating if solved)
         if not is_admin():
             user_solves = get_solve_ids_for_user_id(user_id=user.id)
@@ -1429,6 +1453,9 @@ class ChallengeSolution(Resource):
 
         user = get_current_user()
         if not is_admin() and not can_access_challenge(challenge, user):
+            abort(404)
+
+        if not is_admin() and not challenge_allowed(challenge, user, "view"):
             abort(404)
 
         # Get user's current solves

@@ -94,6 +94,10 @@ ADMIN_ENDPOINT_PERMISSIONS = {
     "admin.import_csv": {"import_export"},
     "admin.export_csv": {"import_export"},
     "admin.plugin": {"plugins"},
+    # Speedrun game format plugin (CTFd/plugins/speedrun)
+    # Admin -> Event edits core timing configs too, so it needs "config".
+    "speedrun.admin_event": {"config"},
+    "speedrun.admin_speedrun": {"config"},
 }
 
 API_PATH_PERMISSIONS = [
@@ -153,6 +157,10 @@ API_PATH_PERMISSIONS = [
     ("/api/v1/announcer-bot", {"config"}),
     ("/api/v1/brackets", {"config", "users_write", "teams_write"}),
     ("/api/v1/exports", {"import_export"}),
+    # Speedrun plugin admin API (the public /api/v1/speedrun/state is not listed)
+    # Requires "config": it switches the game mode (clearing start/end/pause)
+    # and drives the run.
+    ("/api/v1/speedrun/admin", {"config"}),
 ]
 
 

@@ -16,10 +16,14 @@
 
   {% block stylesheets %}
     {{ Assets.css("assets/scss/main.scss") }}
-    <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='ncwsite', path='css/ncwsite.css', v='5') }}">
+    <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='ncwsite', path='css/ncwsite.css', v='7') }}">
   {% endblock %}
 
   {{ Plugins.styles }}
+  {#- Speedrun plugin: the skin (--sr-* variables) and ncwsite's own prize-wheel picker
+      (js/speedrun-wheel.js), chosen by the meta tag below. -#}
+  <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='ncwsite', path='css/speedrun.css', v='3') }}">
+  <meta name="speedrun-picker" content="wheel">
 
   {{ Assets.js("assets/js/color_mode_switcher.js", type=None) }}
   <script>
@@ -51,12 +55,15 @@
       };
       window.CAVE_ASSETS = {{ cave_static | tojson }};
       window.CAVE_DEPTH = {{ cave_here[3] | tojson }};
+      {#- Admin-uploaded correct-flag music (Admin > Config > Theme): {"tracks": [urls], "volume": 0-1}. -#}
+      window.ctfdSolveMusic = {{ solve_music_settings() | tojson }};
   </script>
 
   <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='vendor/gsap.min.js', v='3.13.0') }}" defer></script>
   <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='vendor/CustomEase.min.js', v='3.13.0') }}" defer></script>
   <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='vendor/CustomWiggle.min.js', v='3.13.0') }}" defer></script>
-  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/ncwsite.js', v='3') }}" defer></script>
+  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/ncwsite.js', v='5') }}" defer></script>
+  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/speedrun-wheel.js', v='1') }}" defer></script>
 
   {{ Configs.theme_header }}
 </head>

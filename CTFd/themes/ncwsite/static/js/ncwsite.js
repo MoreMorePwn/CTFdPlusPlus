@@ -103,21 +103,75 @@
       return this._offline;
     },
 
+    // Solve music uploaded by the admins (Admin > Config > Theme), exposed by base.html
+    // as window.ctfdSolveMusic = {tracks: [urls], volume: 0-1}. When there are tracks
+    // they replace the manifest's "victory" entries, and the volume scales only them.
+    custom() {
+      const m = window.ctfdSolveMusic || {};
+      const tracks = Array.isArray(m.tracks) ? m.tracks.filter(u => typeof u === "string" && u) : [];
+      const v = Number(m.volume);
+      return { tracks, volume: Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1 };
+    },
+
+    decode(url) {
+      return fetch(url, { credentials: "same-origin" })
+        .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+        .then(data => this.decoder().decodeAudioData(data));
+    },
+
+    fetchBuffer(name, url) {
+      this.decode(url)
+        .then(buffer => { (this.buffers[name] = this.buffers[name] || []).push(buffer); })
+        .catch(() => {});
+    },
+
+    // Admin tracks can be up to 15 MB each, so only ONE is downloaded and decoded
+    // at a time: a random one at load, and after it plays another random one for
+    // the next solve. A track that fails is skipped; when every track failed, the
+    // manifest's own "victory" entries are used instead.
+    loadCustomVictory(avoid) {
+      const failed = this.customFailed || (this.customFailed = new Set());
+      const ok = this.custom().tracks.filter(u => !failed.has(u));
+      if (!ok.length) return this.victoryFallback();
+      const pool = ok.length > 1 ? ok.filter(u => u !== avoid) : ok;
+      const url = pool[Math.floor(Math.random() * pool.length)];
+      this.decode(url)
+        .then(buffer => { this.buffers.victory = [buffer]; this.customUrl = url; })
+        .catch(() => {
+          failed.add(url);
+          const have = this.buffers.victory && this.buffers.victory.length;
+          if (!have) this.loadCustomVictory(avoid);
+        });
+    },
+
+    victoryFallback() {
+      if (this.useManifestVictory) return;
+      this.useManifestVictory = true;
+      if (this.trackGain) delete this.trackGain.victory;
+      const map = this.manifest;
+      if (map && map.victory) {
+        [].concat(map.victory).forEach(file => this.fetchBuffer("victory", assets + "sfx/" + file));
+      }
+    },
+
     loadFiles() {
       if (this.files || !this.decoder()) return;
       this.files = {};
+      const custom = this.custom();
+      this.trackGain = {};
+      if (custom.tracks.length) {
+        this.files.victory = true;
+        this.trackGain.victory = custom.volume;
+        this.loadCustomVictory();
+      }
       fetch(assets + "sfx/manifest.json", { credentials: "same-origin", cache: "no-cache" })
         .then(r => (r.ok ? r.json() : {}))
         .then(map => {
+          this.manifest = map || {};
           Object.keys(map || {}).forEach(name => {
+            if (name === "victory" && custom.tracks.length && !this.useManifestVictory) return;
             this.files[name] = true;
-            [].concat(map[name]).forEach(file => {
-              fetch(assets + "sfx/" + file)
-                .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
-                .then(data => this.decoder().decodeAudioData(data))
-                .then(buffer => { (this.buffers[name] = this.buffers[name] || []).push(buffer); })
-                .catch(() => {});
-            });
+            [].concat(map[name]).forEach(file => this.fetchBuffer(name, assets + "sfx/" + file));
           });
         })
         .catch(() => {});
@@ -138,8 +192,14 @@
     playTrack(name) {
       if (!this.audible() || !this.ensure()) return false;
       this.stopTrack(0.05);
-      this.track = this.sample(name, 0.75);
+      const scale = this.trackGain && name in this.trackGain ? this.trackGain[name] : 1;
+      this.track = this.sample(name, 0.75 * scale);
       if (this.track) this.track.src.onended = () => { this.track = null; };
+      // Swap in another random admin track for the next solve (one download).
+      if (this.track && name === "victory" && this.customUrl && !this.useManifestVictory
+          && this.custom().tracks.length > 1) {
+        this.loadCustomVictory(this.customUrl);
+      }
       return !!this.track;
     },
 
@@ -193,7 +253,7 @@
     },
 
     // Rapid-fire sounds (cursor, typing) are throttled so they never smear.
-    gap: { move: 0.04, hover: 0.05, type: 0.035, tab: 0.05 },
+    gap: { move: 0.04, hover: 0.05, type: 0.035, tab: 0.05, spin_tick: 0.035 },
 
     // Perceptual curve: 50% on the slider sounds like half as loud.
     level() {
@@ -273,6 +333,23 @@
           n(0.26, { vol: 0.12, from: 4000, to: 600, q: 0.6 });
           t(783.99, 0.22, { vol: 0.04 });
           break;
+        case "spin_start": // the draw is pushed off: a short swoosh
+          n(0.32, { vol: 0.09, from: 500, to: 2400, q: 0.7 });
+          t(180, 0.25, { vol: 0.05, to: 320 });
+          break;
+        case "spin_tick": // a wooden peg flicks past the pointer
+          n(0.014, { vol: 0.07, from: 3800, to: 3000, q: 5 });
+          t(1500, 0.03, { type: "triangle", vol: 0.035, to: 1100 });
+          break;
+        case "spin_land": // the pointer clacks into its slot
+          t(420, 0.12, { vol: 0.1, to: 260 });
+          n(0.05, { vol: 0.08, from: 2200, to: 900, q: 1.5 });
+          break;
+        case "spin_reveal": // a bright chime for the drawn category
+          t(988, 0.35, { type: "triangle", vol: 0.06 });
+          t(1319, 0.4, { type: "triangle", vol: 0.05, at: 0.08 });
+          t(1976, 0.5, { type: "sine", vol: 0.03, at: 0.16 });
+          break;
         case "miss": // a dull thud and a low "nope"
           t(150, 0.18, { vol: 0.2, to: 70 });
           n(0.12, { vol: 0.08, from: 600, to: 150, q: 0.5 });
@@ -347,6 +424,20 @@
           .fromTo(box.querySelector(".cv-volume__menu"), { y: -10, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.22, ease: "power3.out", clearProps: "transform,opacity,visibility" })
           // The flames light one after another.
           .fromTo(box.querySelectorAll(".cv-volume__bars i"), { scaleY: 0 }, { scaleY: 1, transformOrigin: "50% 100%", duration: 0.3, stagger: 0.03, ease: "back.out(2.2)", clearProps: "transform" }, 0.05);
+      });
+    },
+
+    // Speedrun category draw (any picker: wheel, slot, shuffle, custom). speedrun.js emits
+    // speedrun:spin when a draw starts on screen, speedrun:tick each time an item passes the
+    // pointer, and speedrun:landed when it stops. Late joiners only get landed with late=true,
+    // so they hear nothing for a draw that already happened.
+    bindSpeedrun() {
+      window.addEventListener("speedrun:spin", () => this.play("spin_start"));
+      window.addEventListener("speedrun:tick", () => this.play("spin_tick"));
+      window.addEventListener("speedrun:landed", e => {
+        if (e.detail && e.detail.late) return;
+        this.play("spin_land");
+        setTimeout(() => this.play("spin_reveal"), 110);
       });
     },
 
@@ -1096,6 +1187,7 @@
     Sound.unlock();
     if (Sound.audible()) Sound.loadFiles();
     Sound.bindUi();
+    Sound.bindSpeedrun();
     modeSwitch();
     shaft.init();
     splash.init();

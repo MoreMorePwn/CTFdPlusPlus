@@ -956,6 +956,29 @@ def register_submission_detector(name, detector):
     SUBMISSION_DETECTORS[name] = detector
 
 
+# Plugins can switch off a built-in detector for the current app, e.g. a game
+# format where fast solves are expected. ``fn(detector_name, submission)``
+# returns True to skip. Stored per app so test apps never share them.
+DETECTOR_SUPPRESSORS_KEY = "ctfd_anti_cheat_detector_suppressors"
+
+
+def register_detector_suppressor(fn, app=None):
+    app = app or current_app._get_current_object()
+    suppressors = app.extensions.setdefault(DETECTOR_SUPPRESSORS_KEY, [])
+    if fn not in suppressors:
+        suppressors.append(fn)
+
+
+def _detector_suppressed(name, submission):
+    for fn in current_app.extensions.get(DETECTOR_SUPPRESSORS_KEY, []):
+        try:
+            if fn(name, submission):
+                return True
+        except Exception:
+            current_app.logger.exception("Anti-cheat suppressor %r failed", fn)
+    return False
+
+
 def analyze_submission(submission):
     try:
         db.session.add(submission)
@@ -963,7 +986,8 @@ def analyze_submission(submission):
         _detect_flag_sharing(submission)
         _detect_ai_source_reuse(submission)
         _detect_solver_reuse(submission)
-        _detect_solve_timing(submission)
+        if not _detector_suppressed("solve_timing", submission):
+            _detect_solve_timing(submission)
         _detect_shared_wrong_answer(submission)
         _detect_shared_device(submission)
         _detect_automation_client(submission)

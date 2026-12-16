@@ -92,6 +92,7 @@ CTFd/plugins/*
 !CTFd/plugins/challenges/
 !CTFd/plugins/dynamic_challenges/
 !CTFd/plugins/flags/
+!CTFd/plugins/speedrun/
 !CTFd/plugins/*.py
 
 # non-default themes

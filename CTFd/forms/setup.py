@@ -41,6 +41,14 @@ class SetupForm(BaseForm):
         ),
         validators=[InputRequired()],
     )
+    game_mode = RadioField(
+        _l("Game Format"),
+        choices=[("jeopardy", _l("Jeopardy")), ("speedrun", _l("Speedrun"))],
+        default="jeopardy",
+        description=_l(
+            "Jeopardy shows every challenge for the whole event. Speedrun plays one randomly drawn category at a time in timed waves. Can be changed later."
+        ),
+    )
 
     name = StringField(
         _l("Admin Username"),

@@ -14,6 +14,15 @@ from CTFd.schemas.fields import FieldSchema
 from CTFd.utils import set_config
 from CTFd.utils.decorators import admins_only
 from CTFd.utils.helpers.models import build_model_filters
+from CTFd.utils.solve_music import (
+    SOLVE_MUSIC_KEY,
+    SOLVE_MUSIC_VOLUME_KEY,
+    clear_solve_music,
+    save_solve_music,
+    store_solve_music,
+    validate_solve_music,
+    validate_solve_music_volume,
+)
 
 configs_namespace = Namespace("configs", description="Endpoint to retrieve Configs")
 
@@ -37,17 +46,40 @@ configs_namespace.schema_model(
 )
 
 
+# Keys the generic configs API refuses to write, with the reason. game_mode has
+# side effects (a running event must be reset, jeopardy start/end/pause are
+# cleared, players are notified) that only its dedicated endpoint applies.
+PROTECTED_CONFIG_KEYS = {
+    "user_mode": "user_mode can only be changed by resetting CTFd from the CLI",
+    "game_mode": (
+        "game_mode can only be changed from Admin > Event (or the setup wizard)"
+    ),
+}
+
+
 def disallow_user_mode_change(key):
-    if str(key) == "user_mode":
-        return {
-            "success": False,
-            "errors": {
-                "key": [
-                    "user_mode can only be changed by resetting CTFd from the CLI"
-                ]
-            },
-        }, 400
+    reason = PROTECTED_CONFIG_KEYS.get(str(key))
+    if reason:
+        return {"success": False, "errors": {"key": [reason]}}, 400
     return None
+
+
+def save_solve_music_config(value):
+    """solve_music is validated (uploaded audio files only) and prunes removed files."""
+    _entries, errors = save_solve_music(value)
+    if errors:
+        return {"success": False, "errors": {"value": errors}}, 400
+    return None
+
+
+def check_solve_music_volume(key, value):
+    """solve_music_volume must be a whole number 0-100. Returns (value, error response)."""
+    if key != SOLVE_MUSIC_VOLUME_KEY:
+        return value, None
+    volume, error = validate_solve_music_volume(value)
+    if error:
+        return None, ({"success": False, "errors": {"value": [error]}}, 400)
+    return str(volume), None
 
 
 @configs_namespace.route("")
@@ -102,6 +134,21 @@ class ConfigList(Resource):
         if disallowed:
             return disallowed
 
+        if req.get("key") == SOLVE_MUSIC_KEY:
+            failed = save_solve_music_config(req.get("value"))
+            if failed:
+                return failed
+            clear_config()
+            config = Configs.query.filter_by(key=SOLVE_MUSIC_KEY).first()
+            return {"success": True, "data": ConfigSchema().dump(config).data}
+
+        if req.get("key") == SOLVE_MUSIC_VOLUME_KEY:
+            req["value"], failed = check_solve_music_volume(
+                req.get("key"), req.get("value")
+            )
+            if failed:
+                return failed
+
         schema = ConfigSchema()
         response = schema.load(req)
 
@@ -127,16 +174,37 @@ class ConfigList(Resource):
     )
     def patch(self):
         req = request.get_json()
+        if not isinstance(req, dict):
+            return {"success": False, "errors": {"": ["Expected a JSON object"]}}, 400
         schema = ConfigSchema()
 
+        # Validate every key first so a bad key never leaves the request
+        # half-applied (e.g. solve music saved and old files deleted).
+        updates = []
+        solve_music_entries = None
         for key, value in req.items():
             disallowed = disallow_user_mode_change(key)
             if disallowed:
                 return disallowed
 
+            if key == SOLVE_MUSIC_KEY:
+                solve_music_entries, errors = validate_solve_music(value)
+                if errors:
+                    return {"success": False, "errors": {"value": errors}}, 400
+                continue
+
+            value, failed = check_solve_music_volume(key, value)
+            if failed:
+                return failed
+
             response = schema.load({"key": key, "value": value})
             if response.errors:
                 return {"success": False, "errors": response.errors}, 400
+            updates.append((key, value))
+
+        if solve_music_entries is not None:
+            store_solve_music(solve_music_entries)
+        for key, value in updates:
             set_config(key=key, value=value)
 
         clear_config()
@@ -181,8 +249,24 @@ class Config(Resource):
         if disallowed:
             return disallowed
 
-        config = Configs.query.filter_by(key=config_key).first()
         data = request.get_json()
+        if config_key == SOLVE_MUSIC_KEY:
+            failed = save_solve_music_config((data or {}).get("value"))
+            if failed:
+                return failed
+            clear_config()
+            config = Configs.query.filter_by(key=SOLVE_MUSIC_KEY).first()
+            return {"success": True, "data": ConfigSchema().dump(config).data}
+
+        if config_key == SOLVE_MUSIC_VOLUME_KEY:
+            data = dict(data or {})
+            data["value"], failed = check_solve_music_volume(
+                config_key, data.get("value")
+            )
+            if failed:
+                return failed
+
+        config = Configs.query.filter_by(key=config_key).first()
         if config:
             schema = ConfigSchema(instance=config, partial=True)
             response = schema.load(data)
@@ -217,6 +301,8 @@ class Config(Resource):
             return disallowed
 
         config = Configs.query.filter_by(key=config_key).first_or_404()
+        if config_key == SOLVE_MUSIC_KEY:
+            clear_solve_music()
 
         db.session.delete(config)
         db.session.commit()

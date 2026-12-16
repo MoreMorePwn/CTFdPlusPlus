@@ -1,0 +1,350 @@
+{#- Admin > Config > Sounds: correct-flag music uploaded by the admins (see CTFd/utils/solve_music.py). -#}
+{%- set solve_music_entries = get_solve_music() -%}
+<div role="tabpanel" class="tab-pane config-section" id="sounds">
+
+<section id="solve-music" class="solve-music" aria-labelledby="solve-music-title">
+	<div class="form-group mb-3">
+		<label id="solve-music-title" class="mb-0" for="solve-music-file">
+			Solve music
+			<small class="form-text text-muted">
+				Played on the correct-flag screen in themes that support it (ncwsite, ncw2026), instead of the
+				theme's built-in track. A random one is picked each solve; players download one track at a time, not
+				the whole list. Players hear it only with sound turned on.
+			</small>
+		</label>
+	</div>
+
+	<div class="row">
+		<div class="col-lg-8 mb-3">
+			<label class="small font-weight-bold mb-1" for="solve-music-file">Upload tracks</label>
+			<div class="d-flex align-items-center flex-wrap solve-music-picker">
+				<input class="form-control-file w-auto flex-grow-1 mr-2 mb-1" id="solve-music-file" type="file" multiple
+					   accept=".mp3,.ogg,.wav,.m4a,.webm,.opus">
+				<button type="button" class="btn btn-sm btn-primary mb-1" id="solve-music-upload">
+					<i class="fas fa-upload action-icon"></i> Upload
+				</button>
+			</div>
+			<small class="form-text text-muted mt-0">
+				MP3, OGG, WAV, M4A, WebM or Opus, up to 15 MB per file and at most 10 tracks. Several files can be selected at once.
+			</small>
+			<div id="solve-music-progress" class="mt-2" hidden></div>
+			<div id="solve-music-messages" class="mt-2" aria-live="polite"></div>
+		</div>
+
+		<div class="col-lg-4 mb-3">
+			<label class="small font-weight-bold mb-1" for="solve-music-volume">Volume</label>
+			<div class="d-flex align-items-center solve-music-volume-row">
+				<input type="range" class="custom-range flex-grow-1 mr-3" id="solve-music-volume"
+					   min="0" max="100" step="1" value="{{ get_solve_music_volume() }}"
+					   aria-describedby="solve-music-volume-help">
+				<output id="solve-music-volume-value" for="solve-music-volume"
+						class="text-monospace text-right solve-music-volume-value">{{ get_solve_music_volume() }}%</output>
+			</div>
+			<small class="form-text text-muted mt-0" id="solve-music-volume-help">
+				Relative loudness of the uploaded tracks. Players' own sound volume still applies on top.
+				<span id="solve-music-volume-status" class="ml-1" aria-live="polite"></span>
+			</small>
+		</div>
+	</div>
+
+	<div class="small font-weight-bold mb-1">Current tracks</div>
+	<p id="solve-music-empty" class="text-muted small mb-0"{% if solve_music_entries %} hidden{% endif %}>
+		No solve music uploaded. Themes play their built-in track.
+	</p>
+	<ul id="solve-music-list" class="list-group"></ul>
+</section>
+
+<style>
+	.solve-music-volume-value { min-width: 3.5rem; font-size: 0.9rem; }
+	.solve-music-volume-row { min-height: calc(1.5em + 0.75rem + 2px); }
+	#solve-music-messages .alert { display: flex; align-items: flex-start; }
+	#solve-music-messages .alert .close { margin-left: auto; padding-left: 0.75rem; line-height: 1; }
+	#solve-music-list { container-type: inline-size; }
+	#solve-music-list .solve-music-name { min-width: 0; flex: 1 1 8rem; order: 1; }
+	#solve-music-list audio { height: 36px; flex: 0 1 300px; max-width: 100%; order: 2; }
+	#solve-music-list .solve-music-remove { order: 3; flex: 0 0 auto; }
+	@container (max-width: 520px) {
+		#solve-music-list audio { order: 4; flex-basis: 100%; margin: 0.5rem 0 0 !important; }
+	}
+</style>
+
+<script type="application/json" id="solve-music-data">{{ {
+	"entries": solve_music_entries,
+	"urls": solve_music_urls(),
+	"maxBytes": 15 * 1024 * 1024,
+	"maxTracks": 10,
+	"extensions": ["mp3", "ogg", "wav", "m4a", "webm", "opus"],
+} | tojson }}</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+	"use strict";
+	var data = JSON.parse(document.getElementById("solve-music-data").textContent);
+	var root = (window.init && window.init.urlRoot) || "";
+	var nonce = window.init && window.init.csrfNonce;
+	var EXTENSIONS = data.extensions;
+	var MAX_BYTES = data.maxBytes;
+	var MIME_OK = /^(audio\/|video\/webm$|video\/ogg$|application\/ogg$|video\/mp4$)/;
+
+	var entries = data.entries.map(function (e, i) {
+		return { id: e.id, location: e.location, name: e.name, url: data.urls[i] };
+	});
+	var list = document.getElementById("solve-music-list");
+	var empty = document.getElementById("solve-music-empty");
+	var fileInput = document.getElementById("solve-music-file");
+	var uploadButton = document.getElementById("solve-music-upload");
+	var progress = document.getElementById("solve-music-progress");
+	var messages = document.getElementById("solve-music-messages");
+	var volume = document.getElementById("solve-music-volume");
+	var volumeValue = document.getElementById("solve-music-volume-value");
+	var volumeStatus = document.getElementById("solve-music-volume-status");
+
+	function el(tag, cls, text) {
+		var node = document.createElement(tag);
+		if (cls) node.className = cls;
+		if (text !== undefined) node.textContent = text;
+		return node;
+	}
+
+	function message(kind, text) {
+		var box = el("div", "alert alert-" + kind + " py-2 mb-2 small");
+		box.setAttribute("role", kind === "danger" ? "alert" : "status");
+		box.appendChild(el("span", "", text));
+		var close = el("button", "close");
+		close.type = "button";
+		close.setAttribute("aria-label", "Close");
+		close.innerHTML = "<span aria-hidden=\"true\">&times;</span>";
+		close.addEventListener("click", function () { box.remove(); });
+		box.appendChild(close);
+		messages.appendChild(box);
+	}
+
+	function api(method, path, body) {
+		return fetch(root + path, {
+			method: method,
+			credentials: "same-origin",
+			headers: { "Accept": "application/json", "Content-Type": "application/json", "CSRF-Token": nonce },
+			body: body === undefined ? undefined : JSON.stringify(body),
+		}).then(function (r) {
+			return r.json().catch(function () { return { success: false, errors: { value: ["HTTP " + r.status] } }; });
+		});
+	}
+
+	function errorText(response) {
+		var errors = (response && response.errors) || {};
+		var parts = [];
+		Object.keys(errors).forEach(function (k) { parts = parts.concat(errors[k]); });
+		return parts.join(" ") || (response && response.message) || "Request failed.";
+	}
+
+	function currentVolume() {
+		var v = parseInt(volume.value, 10);
+		return isFinite(v) ? Math.min(100, Math.max(0, v)) / 100 : 1;
+	}
+
+	function syncPreviewVolume() {
+		var v = currentVolume();
+		list.querySelectorAll("audio").forEach(function (a) { a.volume = v; });
+	}
+
+	function stored(list) {
+		return JSON.stringify(list.map(function (e) { return { id: e.id, location: e.location, name: e.name }; }));
+	}
+
+	function saveList(next) {
+		return api("PATCH", "/api/v1/configs/solve_music", { value: stored(next) });
+	}
+
+	function confirmRemove(entry, done) {
+		var body = el("p", "mb-0");
+		body.appendChild(document.createTextNode("Remove "));
+		body.appendChild(el("strong", "", entry.name));
+		body.appendChild(document.createTextNode(" from the solve music? The uploaded file is deleted."));
+		var ezq = window.CTFd && window.CTFd.ui && window.CTFd.ui.ezq;
+		if (ezq && ezq.ezQuery) {
+			ezq.ezQuery({ title: "Remove solve music", body: body, success: done });
+		} else if (window.confirm(body.textContent)) {
+			done();
+		}
+	}
+
+	function render() {
+		list.textContent = "";
+		empty.hidden = entries.length > 0;
+		entries.forEach(function (entry) {
+			var item = el("li", "list-group-item d-flex align-items-center flex-wrap py-2");
+			var name = el("span", "solve-music-name text-truncate mr-3", entry.name);
+			name.title = entry.name;
+			var audio = el("audio", "mr-3");
+			audio.controls = true;
+			audio.preload = "none";
+			audio.src = entry.url;
+			audio.volume = currentVolume();
+			audio.setAttribute("aria-label", "Preview " + entry.name);
+			var remove = el("button", "btn btn-sm btn-danger ml-auto solve-music-remove");
+			remove.type = "button";
+			remove.innerHTML = "<i class=\"fas fa-trash-alt action-icon\"></i> Remove";
+			remove.setAttribute("aria-label", "Remove " + entry.name);
+			remove.addEventListener("click", function () {
+				confirmRemove(entry, function () {
+					remove.disabled = true;
+					var next = entries.filter(function (e) { return e.id !== entry.id; });
+					saveList(next).then(function (r) {
+						if (r.success) {
+							entries = next;
+							render();
+							message("success", "Removed " + entry.name + ".");
+						} else {
+							remove.disabled = false;
+							message("danger", "Could not remove " + entry.name + ": " + errorText(r));
+						}
+					}).catch(function () {
+						remove.disabled = false;
+						message("danger", "Could not remove " + entry.name + ": network error.");
+					});
+				});
+			});
+			item.appendChild(name);
+			item.appendChild(audio);
+			item.appendChild(remove);
+			list.appendChild(item);
+		});
+	}
+
+	function checkFile(file) {
+		var dot = file.name.lastIndexOf(".");
+		var ext = dot >= 0 ? file.name.slice(dot + 1).toLowerCase() : "";
+		if (EXTENSIONS.indexOf(ext) === -1) return "only " + EXTENSIONS.join(", ") + " files are accepted";
+		if (file.type && !MIME_OK.test(file.type)) return "not an audio file (" + file.type + ")";
+		if (file.size > MAX_BYTES) return "larger than " + Math.round(MAX_BYTES / 1048576) + " MB";
+		if (file.size === 0) return "the file is empty";
+		return null;
+	}
+
+	function showProgress(label, percent) {
+		progress.hidden = false;
+		progress.textContent = "";
+		var text = el("div", "small text-muted mb-1", label);
+		var bar = el("div", "progress");
+		var fill = el("div", "progress-bar progress-bar-striped progress-bar-animated");
+		fill.setAttribute("role", "progressbar");
+		fill.setAttribute("aria-valuemin", "0");
+		fill.setAttribute("aria-valuemax", "100");
+		fill.setAttribute("aria-valuenow", String(percent));
+		fill.style.width = percent + "%";
+		bar.appendChild(fill);
+		progress.appendChild(text);
+		progress.appendChild(bar);
+	}
+
+	function uploadOne(file, index, total) {
+		return new Promise(function (resolve) {
+			var form = new FormData();
+			form.append("file", file);
+			form.append("type", "standard");
+			form.append("nonce", nonce);
+			var xhr = new XMLHttpRequest();
+			var label = "Uploading " + file.name + (total > 1 ? " (" + (index + 1) + " of " + total + ")" : "");
+			showProgress(label, 0);
+			xhr.upload.addEventListener("progress", function (e) {
+				if (e.lengthComputable) showProgress(label, Math.round((e.loaded / e.total) * 100));
+			});
+			xhr.addEventListener("load", function () {
+				var response = null;
+				try { response = JSON.parse(xhr.responseText); } catch (e) { /* not JSON */ }
+				if (xhr.status !== 200 || !response || !response.success || !response.data || !response.data[0]) {
+					var why = response ? errorText(response) : "HTTP " + xhr.status;
+					if (xhr.status === 413) why = "the file is too large for the server";
+					message("danger", file.name + ": upload failed (" + why + ").");
+					resolve(false);
+					return;
+				}
+				var f = response.data[0];
+				var entry = { id: f.id, location: f.location, name: file.name, url: root + "/files/" + f.location };
+				var next = entries.concat([entry]);
+				saveList(next).then(function (r) {
+					if (r.success) {
+						entries = next;
+						render();
+						message("success", "Added " + file.name + ".");
+						resolve(true);
+					} else {
+						// Not accepted as audio: drop the orphaned upload again.
+						api("DELETE", "/api/v1/files/" + f.id);
+						var why = errorText(r);
+						message("danger", why.indexOf(file.name) === 0 ? why : file.name + ": " + why);
+						resolve(false);
+					}
+				}).catch(function () {
+					api("DELETE", "/api/v1/files/" + f.id);
+					message("danger", file.name + ": could not be saved (network error).");
+					resolve(false);
+				});
+			});
+			xhr.addEventListener("error", function () {
+				message("danger", file.name + ": upload failed (network error).");
+				resolve(false);
+			});
+			xhr.open("POST", root + "/api/v1/files");
+			xhr.setRequestHeader("Accept", "application/json");
+			xhr.setRequestHeader("CSRF-Token", nonce);
+			xhr.send(form);
+		});
+	}
+
+	uploadButton.addEventListener("click", function () {
+		var files = Array.prototype.slice.call(fileInput.files || []);
+		messages.textContent = "";
+		if (!files.length) {
+			message("warning", "Choose one or more audio files first.");
+			return;
+		}
+		var accepted = files.filter(function (file) {
+			var problem = checkFile(file);
+			if (problem) message("danger", file.name + ": " + problem + ".");
+			return !problem;
+		});
+		if (!accepted.length) return;
+		var room = data.maxTracks - entries.length;
+		if (accepted.length > room) {
+			message("danger", room > 0
+				? "At most " + data.maxTracks + " tracks: only " + room + " more can be added."
+				: "At most " + data.maxTracks + " tracks: remove one before adding another.");
+			return;
+		}
+		uploadButton.disabled = true;
+		fileInput.disabled = true;
+		accepted.reduce(function (chain, file, i) {
+			return chain.then(function () { return uploadOne(file, i, accepted.length); });
+		}, Promise.resolve()).then(function () {
+			progress.hidden = true;
+			uploadButton.disabled = false;
+			fileInput.disabled = false;
+			fileInput.value = "";
+		});
+	});
+
+	var volumeTimer = null;
+	volume.addEventListener("input", function () {
+		volumeValue.textContent = volume.value + "%";
+		volumeStatus.textContent = "";
+		syncPreviewVolume();
+	});
+	volume.addEventListener("change", function () {
+		clearTimeout(volumeTimer);
+		volumeTimer = setTimeout(function () {
+			var value = parseInt(volume.value, 10);
+			api("PATCH", "/api/v1/configs/solve_music_volume", { value: String(value) }).then(function (r) {
+				volumeStatus.className = "ml-1 " + (r.success ? "text-success" : "text-danger");
+				volumeStatus.textContent = r.success ? "Saved." : "Not saved: " + errorText(r);
+			}).catch(function () {
+				volumeStatus.className = "ml-1 text-danger";
+				volumeStatus.textContent = "Not saved: network error.";
+			});
+		}, 150);
+	});
+
+	render();
+});
+</script>
+</div>

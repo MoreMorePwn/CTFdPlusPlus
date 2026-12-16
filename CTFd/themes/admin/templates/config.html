@@ -29,6 +29,11 @@
 					</a>
 				</li>
 				<li class="nav-item">
+					<a class="nav-link rounded-0 py-1" href="#sounds" role="tab" data-toggle="tab">
+						<i class="fa fa-music action-icon"></i>Sounds
+					</a>
+				</li>
+				<li class="nav-item">
 					<a class="nav-link rounded-0 py-1" href="#localization" role="tab" data-toggle="tab">
 						<i class="fa fa-language action-icon"></i>Localization
 					</a>
@@ -185,15 +190,21 @@
 
 				{% include "admin/configs/theme.html" %}
 
+				{% include "admin/configs/solve_music.html" %}
+
 				{% include "admin/configs/localization.html" %}
 
 				<!-- Access -->
 
 				{% include "admin/configs/visibility.html" %}
 
-				{% include "admin/configs/time.html" %}
+				{% if admin_event_endpoint is defined %}
+					{% include "admin/configs/event_moved.html" %}
+				{% else %}
+					{% include "admin/configs/time.html" %}
 
-				{% include "admin/configs/pause.html" %}
+					{% include "admin/configs/pause.html" %}
+				{% endif %}
 
 				<!-- Users -->
 

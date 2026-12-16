@@ -19,6 +19,7 @@ from CTFd.models import (
 from CTFd.schemas.awards import AwardSchema
 from CTFd.schemas.unlocks import UnlockSchema
 from CTFd.utils.challenges import get_solve_ids_for_user_id
+from CTFd.utils.challenges.gates import challenge_allowed, hint_allowed
 from CTFd.utils.decorators import (
     admins_only,
     authed_only,
@@ -146,6 +147,10 @@ class UnlockList(Resource):
             if not can_access_challenge(challenge, user):
                 abort(404)
 
+            gate_action = "hint" if target_type == "hints" else "view"
+            if not challenge_allowed(challenge, user, gate_action):
+                abort(404)
+
             if challenge.requirements:
                 requirements = challenge.requirements.get("prerequisites", [])
                 all_challenge_ids = {
@@ -156,6 +161,9 @@ class UnlockList(Resource):
                     abort(403)
 
         if target_type == "hints":
+            if not is_admin() and not hint_allowed(target, user, "unlock"):
+                abort(404)
+
             if not is_admin() and target.prerequisites:
                 unlock_ids = {
                     u.target
