@@ -16,7 +16,7 @@
 
   {% block stylesheets %}
     {{ Assets.css("assets/scss/main.scss") }}
-    <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='ncwsite', path='css/ncwsite.css', v='7') }}">
+    <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='ncwsite', path='css/ncwsite.css', v='8') }}">
   {% endblock %}
 
   {{ Plugins.styles }}
@@ -62,7 +62,7 @@
   <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='vendor/gsap.min.js', v='3.13.0') }}" defer></script>
   <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='vendor/CustomEase.min.js', v='3.13.0') }}" defer></script>
   <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='vendor/CustomWiggle.min.js', v='3.13.0') }}" defer></script>
-  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/ncwsite.js', v='5') }}" defer></script>
+  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/ncwsite.js', v='12') }}" defer></script>
   <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/speedrun-wheel.js', v='1') }}" defer></script>
 
   {{ Configs.theme_header }}

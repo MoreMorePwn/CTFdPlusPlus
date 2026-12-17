@@ -1,8 +1,8 @@
 Sound effects in this folder
 ============================
 
-All files here are edited versions of public-domain recordings released under
-Creative Commons Zero (CC0 1.0):
+With one exception (see the end of this file), all files here are edited versions
+of public-domain recordings released under Creative Commons Zero (CC0 1.0):
 https://creativecommons.org/publicdomain/zero/1.0/
 
 No attribution is required. The authors ask for an optional credit, given here:
@@ -20,4 +20,31 @@ No attribution is required. The authors ask for an optional credit, given here:
     https://opengameart.org/node/115137
     derived from CC0 Freesound clips by IDLauncher (513236) and magnuswaker (522099)
 
+  "Level up, power up, Coin get (13 Sounds)" by WobbleBoxx Workshop
+    https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+
+  "Hyper-Ultra-Fanfare" by Zane Little Music
+    https://opengameart.org/content/hyper-ultra-fanfare
+
+  "25 CC0 bang / firework SFX" and "100 CC0 SFX #2" by rubberduck
+    https://opengameart.org/content/25-cc0-bang-firework-sfx
+    https://opengameart.org/content/100-cc0-sfx-2
+
+  "Synthesized explosion" by qubodup
+    https://opengameart.org/content/synthesized-explosion
+
+  "Muffled Distant Explosion" by NenadSimic
+    https://opengameart.org/content/muffled-distant-explosion
+
+  "Fire Crackling" by AntumDeluge
+    https://opengameart.org/content/fire-crackling
+
+  "Fireplace Sound loop" by PagDev
+    https://opengameart.org/content/fireplace-sound-loop
+
 See README.md for which source each file comes from.
+
+Exception: first-blood.mp3 (the "first blood" announcer line on the scoreboard) was
+supplied by the event organisers. Its source and licence are not recorded here, so
+it is NOT covered by the CC0 statement above. Replace it with your own recording
+before reusing this theme elsewhere.

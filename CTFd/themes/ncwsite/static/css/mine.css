@@ -1,0 +1,340 @@
+/*
+ * NCW site theme: "The dig", the scoreboard drawn as a mine in cross-section.
+ * One shaft per account, deeper = more points. js/mine.js fills and animates it.
+ *
+ * Geometry is driven by custom properties so nothing needs measuring:
+ *   pit    --lanes (columns), --pad (empty columns left of the first lane)
+ *   lane   --i (column), --d (depth, 0..1 of the scale), --delay (intro stagger)
+ *   gem    --f (0..1 of the lane's own depth)
+ */
+.cv-mine { position: relative; margin-bottom: 2rem; padding: 1.1rem 1.1rem 0.9rem; }
+.cv-mine[hidden] { display: none; }
+.cv-mine__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.25rem; margin-bottom: 0.75rem; }
+.cv-mine__head .cv-kicker { margin: 0; display: flex; align-items: center; gap: 0.6rem; }
+.cv-mine__live { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.68rem; letter-spacing: 0.18em; color: var(--cv-ink-soft); }
+.cv-mine__live::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--cv-ember); box-shadow: 0 0 8px var(--cv-ember); animation: cv-mine-live 1.6s ease-in-out infinite; }
+@keyframes cv-mine-live { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
+
+/* One-click sound switch. Rust while sound is off, so it reads as "press me". */
+.cv-mine__sound {
+  display: inline-flex; align-items: center; gap: 0.4rem; margin-right: auto; padding: 0.25rem 0.8rem;
+  border: 1px solid transparent; border-radius: 999px; background: var(--cv-rust); color: var(--cv-cream);
+  font-family: var(--cv-sub); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.4;
+}
+.cv-mine__sound:hover { background: var(--cv-rust-hi); }
+.cv-mine__sound:focus-visible { outline: 3px solid var(--cv-torch); outline-offset: 2px; }
+.cv-mine__sound[aria-pressed="true"] { background: transparent; border-color: var(--cv-slab-line); color: var(--cv-ink-soft); }
+.cv-mine__legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.85rem; margin: 0; padding: 0; list-style: none; font-family: var(--cv-sub); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.04em; color: var(--cv-ink-soft); }
+.cv-mine__legend li { display: inline-flex; align-items: center; gap: 0.3rem; }
+.cv-mine__legend .cv-gem { width: 0.95rem; height: 0.95rem; }
+
+.cv-gem { display: inline-block; width: 1rem; height: 1rem; flex: none; overflow: visible; filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 70%, transparent)); }
+
+/* ------------------------------------------------------------------ pit --- */
+.cv-mine__scroll { overflow-x: auto; overflow-y: hidden; border-radius: 16px 22px 14px 24px / 20px 14px 22px 16px; border: 1px solid rgba(255, 190, 120, 0.22); scrollbar-color: #8a6238 #1a110b; }
+.cv-mine__pit {
+  --lanes: 10;
+  --pad: 0;
+  --surface: 5.9rem;   /* strip above ground: rank, name, score */
+  --floor: 1.1rem;     /* rock that is never dug */
+  --gutter: 3.1rem;    /* ruler */
+  --m: 3.5rem;         /* starter pit: a miner's height */
+  --dig-t: 1.15s;
+  --dig-e: cubic-bezier(0.3, 0.9, 0.3, 1);
+  position: relative;
+  min-width: calc(var(--lanes) * 5.1rem + var(--gutter));
+  height: clamp(25rem, 64vh, 38rem);
+  color: #f1e9cf;
+  background:
+    radial-gradient(120% 34% at 50% 104%, rgba(255, 106, 30, 0.5), rgba(255, 106, 30, 0) 70%),
+    radial-gradient(circle at 22% 30%, rgba(255, 235, 200, 0.05) 0 1.5px, transparent 2.5px) 0 0 / 47px 53px,
+    radial-gradient(circle at 70% 64%, rgba(0, 0, 0, 0.28) 0 3px, transparent 4px) 0 0 / 67px 59px,
+    radial-gradient(circle at 40% 80%, rgba(0, 0, 0, 0.2) 0 5px, transparent 6px) 0 0 / 113px 97px,
+    repeating-linear-gradient(177deg, transparent 0 46px, rgba(0, 0, 0, 0.17) 46px 49px, transparent 49px 83px, rgba(255, 220, 170, 0.04) 83px 85px),
+    linear-gradient(180deg, #74502f 0, #5d3d22 22%, #432a17 50%, #2a190d 78%, #150b06 100%);
+}
+/* The cave floor the shafts are sunk from. */
+.cv-mine__pit::before {
+  content: "";
+  position: absolute; left: 0; right: 0; top: 0; height: var(--surface);
+  background: linear-gradient(180deg, #0f0906 0, #1c120b 70%, #2a1a0f 100%);
+  border-bottom: 3px solid #9a6f3f;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 14px 22px rgba(0, 0, 0, 0.35);
+}
+/* The lode at the bottom of the scale. */
+.cv-mine__pit::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--floor);
+  background: repeating-linear-gradient(100deg, rgba(255, 210, 92, 0.9) 0 7px, rgba(255, 138, 60, 0.85) 7px 19px, rgba(120, 40, 10, 0.9) 19px 31px);
+  -webkit-mask: linear-gradient(180deg, transparent, #000 60%); mask: linear-gradient(180deg, transparent, #000 60%);
+  opacity: 0.75;
+  animation: cv-mine-lode 3.4s ease-in-out infinite;
+}
+@keyframes cv-mine-lode { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.9; } }
+
+.cv-mine__ruler { position: absolute; left: 0; right: 0; top: var(--surface); bottom: var(--floor); pointer-events: none; }
+.cv-mine__tick {
+  position: absolute; left: 0; right: 0;
+  top: calc(var(--m) + var(--f) * (100% - var(--m)));
+  border-top: 1px dashed rgba(255, 220, 170, 0.16);
+  transition: top var(--dig-t) var(--dig-e);
+}
+.cv-mine__tick span {
+  position: absolute; left: 0.4rem; top: 0; transform: translateY(-50%);
+  padding: 0 0.3rem; border-radius: 6px; background: rgba(13, 9, 7, 0.72);
+  font-family: var(--cv-sub); font-weight: 800; font-size: 0.66rem; letter-spacing: 0.06em; color: rgba(241, 233, 207, 0.78);
+}
+
+.cv-mine__lanes { position: absolute; left: var(--gutter); right: 0; top: 0; bottom: 0; }
+
+/* ----------------------------------------------------------------- lane --- */
+.cv-lane {
+  --i: 0; --d: 0;
+  position: absolute; top: 0; bottom: 0;
+  width: calc(100% / var(--lanes));
+  left: calc((var(--i) + var(--pad)) * 100% / var(--lanes));
+}
+.cv-mine__pit .cv-lane.is-leaving { opacity: 0; }
+.cv-lane__head {
+  position: absolute; left: 0; right: 0; top: 0; height: var(--surface);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.05rem;
+  padding: 0.3rem 0.2rem 0.55rem; text-align: center; z-index: 5;
+}
+.cv-lane__rank {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.2rem;
+  min-width: 1.5rem; height: 1.5rem; padding: 0 0.35rem;
+  border-radius: var(--cv-pebble); background: #3a2416; border: 1px solid rgba(255, 190, 120, 0.3);
+  font-family: var(--cv-sub); font-weight: 800; font-size: 0.82rem; line-height: 1; color: #f1e9cf;
+}
+.cv-lane__rank img { height: 1.15rem; width: auto; display: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5)); }
+.cv-lane[data-rank="1"] .cv-lane__rank, .cv-lane[data-rank="2"] .cv-lane__rank, .cv-lane[data-rank="3"] .cv-lane__rank { background: none; border-color: transparent; padding: 0; font-size: 0.95rem; }
+.cv-lane[data-rank="1"] .cv-lane__rank img, .cv-lane[data-rank="2"] .cv-lane__rank img, .cv-lane[data-rank="3"] .cv-lane__rank img { display: block; }
+.cv-lane[data-rank="1"] .cv-lane__rank { color: #ffd25c; }
+.cv-lane[data-rank="2"] .cv-lane__rank { color: #d8dde2; }
+.cv-lane[data-rank="3"] .cv-lane__rank { color: #e08a4a; }
+.cv-lane__name {
+  max-width: 100%; max-height: 2.2em; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  font-family: var(--cv-sub); font-weight: 800; font-size: 0.88rem; line-height: 1.1; overflow-wrap: anywhere;
+  color: #f1e9cf; text-decoration: none;
+}
+.cv-lane__name:hover, .cv-lane__name:focus-visible { color: var(--cv-torch); }
+.cv-lane__score { display: inline-block; font-family: var(--cv-sub); font-weight: 800; font-size: 1.02rem; line-height: 1; color: var(--cv-gold); text-shadow: 0 0 10px rgba(255, 190, 60, 0.5), 0 1px 0 #6b3a0c; }
+.cv-lane.is-me .cv-lane__name { color: var(--cv-torch); }
+.cv-lane__you {
+  display: none; margin-bottom: 0.1rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--cv-rust);
+  font-family: var(--cv-sub); font-weight: 800; font-size: 0.58rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cv-cream);
+}
+.cv-lane.is-me .cv-lane__you { display: inline-block; }
+
+/* The dug part: hole, gems in its walls, and the miner standing at the bottom. */
+.cv-lane__dig { position: absolute; left: 50%; top: var(--surface); bottom: var(--floor); width: min(3.9rem, 78%); margin-left: calc(min(3.9rem, 78%) / -2); }
+.cv-lane__hole {
+  position: absolute; left: 0; right: 0; top: -3px;
+  height: calc(3px + var(--m) + var(--d) * (100% - var(--m)));
+  border-radius: 0 0 46% 46% / 0 0 0.9rem 0.9rem;
+  background: linear-gradient(90deg, #1c110a 0, #080504 16%, #080504 84%, #1c110a 100%);
+  box-shadow: inset 0 -10px 14px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(20, 11, 6, 0.55);
+  transition: height var(--dig-t) var(--dig-e) var(--delay, 0s);
+  overflow: hidden;
+}
+.cv-lane.is-me .cv-lane__hole { box-shadow: inset 0 -10px 14px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(255, 179, 92, 0.55), 0 0 18px rgba(255, 140, 50, 0.28); }
+/* Rope down the middle, lantern light at the bottom. */
+.cv-lane__hole::before {
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 2.6rem; width: 3px; margin-left: -1.5px;
+  background: repeating-linear-gradient(160deg, #c9a56a 0 3px, #8a6238 3px 6px);
+  opacity: 0.75;
+}
+.cv-lane__hole::after {
+  content: ""; position: absolute; left: -30%; right: -30%; bottom: -1rem; height: 6rem;
+  background: radial-gradient(50% 60% at 50% 62%, rgba(255, 176, 80, 0.5), rgba(255, 140, 50, 0.14) 55%, transparent 75%);
+  animation: cv-mine-lamp 2.7s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.37s);
+}
+@keyframes cv-mine-lamp { 0%, 100% { opacity: 0.8; } 40% { opacity: 1; } 55% { opacity: 0.68; } 70% { opacity: 0.95; } }
+/* Timber over the mouth of the shaft. */
+.cv-lane__beam { position: absolute; left: -0.45rem; right: -0.45rem; top: -0.4rem; height: 0.5rem; border-radius: 3px; background: linear-gradient(180deg, #b98a52, #7a5530); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); z-index: 4; }
+.cv-lane__beam::before, .cv-lane__beam::after { content: ""; position: absolute; top: 0.15rem; width: 0.28rem; height: 0.28rem; border-radius: 50%; background: #3a2416; }
+.cv-lane__beam::before { left: 0.3rem; } .cv-lane__beam::after { right: 0.3rem; }
+
+.cv-lane__gems { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.cv-lane__gems .cv-gem {
+  position: absolute; width: 0.92rem; height: 0.92rem; margin-top: -0.75rem;
+  top: calc(var(--m) + var(--f) * var(--d) * (100% - var(--m)));
+  left: -0.46rem;
+  transition: top var(--dig-t) var(--dig-e) var(--delay, 0s);
+}
+.cv-lane__gems .cv-gem:nth-child(even) { left: auto; right: -0.46rem; }
+.cv-lane__gems .cv-gem--diamond, .cv-lane__gems .cv-gem--nugget { width: 1.1rem; height: 1.1rem; }
+.cv-lane__gems .cv-gem--diamond { left: -0.55rem; } .cv-lane__gems .cv-gem--diamond:nth-child(even) { left: auto; right: -0.55rem; }
+.cv-lane__gems .cv-gem.is-new { animation: cv-mine-gem-in 0.6s var(--cv-ease-pop) both; animation-delay: var(--in, 0s); }
+@keyframes cv-mine-gem-in { 0% { opacity: 0; transform: scale(0) rotate(-90deg); } 60% { opacity: 1; transform: scale(1.5) rotate(10deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+
+.cv-lane__miner {
+  position: absolute; left: 50%; width: 2.7rem; height: 3.3rem; margin-left: -1.6rem; z-index: 3;
+  top: calc(var(--m) + var(--d) * (100% - var(--m)));
+  transform: translateY(-100%);
+  transition: top var(--dig-t) var(--dig-e) var(--delay, 0s);
+}
+.cv-lane__sprite { position: absolute; left: 0; bottom: 0.1rem; height: 100%; width: auto; max-width: none; transform-origin: 50% 100%; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55)); animation: cv-mine-bob 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * -0.41s); }
+@keyframes cv-mine-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.cv-lane__pick { position: absolute; right: -0.95rem; bottom: 0.55rem; width: 1.75rem; height: 1.75rem; overflow: visible; transform-origin: 14% 88%; transform: rotate(-12deg); animation: cv-mine-tap 5.2s ease-in-out infinite; animation-delay: calc(var(--i) * -0.83s); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
+@keyframes cv-mine-tap { 0%, 78%, 100% { transform: rotate(-12deg); } 84% { transform: rotate(-46deg); } 88% { transform: rotate(14deg); } 93% { transform: rotate(-30deg); } 96% { transform: rotate(12deg); } }
+.cv-lane__ore {
+  position: absolute; right: -0.3rem; bottom: -0.25rem; width: 1.15rem; height: 0.9rem; z-index: 1;
+  border-radius: var(--cv-pebble); background: linear-gradient(150deg, #a98562, #5d4129);
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.35), inset 1px 1px 0 rgba(255, 235, 200, 0.3);
+}
+.cv-lane__ore[data-crack="1"] { box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 220, 150, 0.6), 0 0 6px rgba(255, 200, 120, 0.5); }
+.cv-lane__ore[data-crack="2"] { box-shadow: inset 0 0 0 2px rgba(255, 230, 170, 0.8), 0 0 12px rgba(255, 210, 130, 0.8); filter: brightness(1.3); }
+.cv-lane__ore[data-crack="3"] { box-shadow: inset 0 0 0 3px #fff3d0, 0 0 18px #ffe6a8; filter: brightness(1.8); }
+.cv-lane.is-striking .cv-lane__pick, .cv-lane.is-striking .cv-lane__sprite { animation: none; }
+.cv-lane.is-striking { z-index: 3; }
+.cv-lane.is-striking .cv-lane__hole::after { animation: none; opacity: 1; }
+
+/* Loose things js/mine.js throws around: rock chips, the gem that pops out, sparks. */
+.cv-mine__chip { position: absolute; width: 0.3rem; height: 0.3rem; border-radius: 30% 60% 40% 50%; background: #b08a63; pointer-events: none; z-index: 6; }
+.cv-mine__loot { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 8; }
+.cv-mine__loot .cv-gem { position: absolute; left: -0.95rem; top: -0.95rem; width: 1.9rem; height: 1.9rem; filter: drop-shadow(0 0 8px currentColor) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.6)); }
+.cv-mine__loot--big .cv-gem { left: -1.3rem; top: -1.3rem; width: 2.6rem; height: 2.6rem; }
+.cv-mine__burst { position: absolute; left: -2.6rem; top: -2.6rem; width: 5.2rem; height: 5.2rem; border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, currentColor 80%, #fff) 0 9deg, transparent 9deg 30deg);
+  -webkit-mask: radial-gradient(circle, #000 0, #000 22%, transparent 68%); mask: radial-gradient(circle, #000 0, #000 22%, transparent 68%); }
+.cv-mine__loot--big .cv-mine__burst { left: -4rem; top: -4rem; width: 8rem; height: 8rem; }
+.cv-mine__plus { position: absolute; left: 0; top: -2.3rem; transform: translateX(-50%); white-space: nowrap; font-family: var(--cv-sub); font-weight: 800; font-size: 1.05rem; color: #fff4c8; text-shadow: 0 0 8px rgba(255, 190, 60, 0.9), 0 2px 0 #5a2f08; opacity: 0; }
+.cv-mine__spark { position: absolute; left: -0.2rem; top: -0.2rem; width: 0.4rem; height: 0.4rem; background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.cv-mine__flash { position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0; background: linear-gradient(180deg, rgba(190, 243, 255, 0), rgba(190, 243, 255, 0.28) 60%, rgba(190, 243, 255, 0)); }
+
+/* ----------------------------------------------------------- win screen --- */
+/* The slot-machine moment: js/mine.js plays it over the whole page when a solve comes in.
+   .cv-mine__show is appended to <body>: above the navbar, below the page-transition
+   curtain and the correct-flag splash. It never takes clicks. */
+.cv-mine__stage { position: relative; }
+.cv-mine__pit .cv-lane { transition: left 0.9s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s; }
+.cv-mine__pit.is-spot .cv-lane:not(.is-striking) { opacity: 0.4; }
+/* Once the win screen covers the pit the shafts are not drawn at all: animating them
+   underneath only costs frames. js/mine.js sets is-show after the screen has faded in. */
+.cv-mine__pit.is-show .cv-mine__lanes, .cv-mine__pit.is-show .cv-mine__ruler { visibility: hidden; }
+.cv-mine__pit.is-show::after { animation-play-state: paused; }
+.cv-mine__show {
+  position: fixed; inset: 0; z-index: 1900; overflow: hidden; pointer-events: none; visibility: hidden;
+  color: #ffd25c;
+  container-type: inline-size; /* type below is sized in cqw, so it fits a phone too */
+}
+.cv-mine__show.is-on { visibility: visible; }
+.cv-show__dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(22, 12, 7, 0.9), rgba(5, 3, 2, 0.97)); }
+.cv-show__rays {
+  position: absolute; left: 50%; top: 50%; width: max(125vmax, 44rem); aspect-ratio: 1; translate: -50% -50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, currentColor 60%, transparent) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0.55) 34%, transparent 70%); mask: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0.55) 34%, transparent 70%);
+  will-change: transform, opacity;
+}
+.cv-show__flash { position: absolute; inset: 0; background: #fff8e0; opacity: 0; }
+
+/* Chasing marquee bulbs around the frame (first blood). */
+.cv-show__bulbs { position: absolute; inset: 0; opacity: 0; }
+.cv-show__bulbs i {
+  position: absolute;
+  background-image: radial-gradient(circle, #fffbe0 0 3px, #ffc21a 3.5px 5px, rgba(255, 150, 0, 0.4) 5.5px 7.5px, transparent 8px);
+  animation: cv-show-chase 0.32s steps(2) infinite;
+}
+.cv-show__bulbs i:nth-child(1), .cv-show__bulbs i:nth-child(2) { left: 0; right: 0; height: 18px; background-size: 26px 18px; background-repeat: repeat-x; }
+.cv-show__bulbs i:nth-child(1) { top: 2px; } .cv-show__bulbs i:nth-child(2) { bottom: 2px; animation-direction: reverse; }
+.cv-show__bulbs i:nth-child(3), .cv-show__bulbs i:nth-child(4) { top: 22px; bottom: 22px; width: 18px; background-size: 18px 26px; background-repeat: repeat-y; animation-name: cv-show-chase-y; }
+.cv-show__bulbs i:nth-child(3) { left: 2px; animation-direction: reverse; } .cv-show__bulbs i:nth-child(4) { right: 2px; }
+@keyframes cv-show-chase { to { background-position: 26px 0; } }
+@keyframes cv-show-chase-y { to { background-position: 0 26px; } }
+
+/* The fountain. */
+.cv-show__rain { position: absolute; inset: 0; }
+.cv-show__bit { position: absolute; left: 0; top: 0; width: 1.9rem; height: 1.9rem; margin: -0.95rem 0 0 -0.95rem; }
+.cv-show__bit .cv-gem { width: 100%; height: 100%; filter: none; }
+.cv-show__bit--coin { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c4 0 12%, #ffd23f 13% 52%, #f0a000 53% 68%, #ffcf3a 69% 100%); box-shadow: inset 0 0 0 1.5px #8a5200; animation: cv-show-flip 0.5s linear infinite; }
+@keyframes cv-show-flip { 0%, 100% { scale: 1 1; } 50% { scale: 0.15 1; } }
+
+/* Lightning lights the sky behind the card; the heat glows in from the edges. */
+.cv-show__sky { position: absolute; inset: 0; background: #d6ebff; opacity: 0; }
+.cv-show__heat { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at 50% 42%, transparent 42%, rgba(255, 70, 0, 0.5) 100%); }
+/* The wall of flames; mine.js sets its height and makes each flame flicker. */
+.cv-show__fire { position: absolute; left: -4%; right: -4%; bottom: -3%; height: 0; opacity: 0; will-change: transform; }
+.cv-show__flame {
+  position: absolute; bottom: 0; width: 12%; height: 66%; margin-left: -6%; transform-origin: 50% 100%; border-radius: 50% 50% 50% 50% / 80% 80% 20% 20%;
+  background: radial-gradient(ellipse 50% 72% at 50% 100%, #fff6c9 0, #ffd23f 22%, #ff8a1f 48%, rgba(230, 50, 0, 0.75) 72%, rgba(160, 20, 0, 0) 100%);
+}
+.cv-show__flame--back {
+  width: 17%; height: 100%; margin-left: -8.5%;
+  background: radial-gradient(ellipse 50% 72% at 50% 100%, #ff9a2e 0, #f04a12 40%, rgba(150, 15, 0, 0.7) 70%, rgba(90, 0, 0, 0) 100%);
+}
+.cv-show__fx { position: absolute; inset: 0; }
+.cv-show__boom, .cv-show__ring, .cv-show__spark, .cv-show__ember { position: absolute; left: 0; top: 0; border-radius: 50%; }
+.cv-show__boom { background: radial-gradient(circle, #fff 0, #fff3b0 18%, #ffb52e 38%, #ff5a1f 58%, rgba(170, 20, 0, 0.6) 72%, transparent 76%); }
+.cv-show__ring { box-sizing: border-box; border: 0.45rem solid rgba(255, 214, 140, 0.9); }
+.cv-show__spark { width: 0.9rem; height: 0.9rem; margin: -0.45rem 0 0 -0.45rem; background: radial-gradient(circle, #fff3c4 0 28%, rgba(255, 140, 30, 0.75) 42%, transparent 70%); }
+.cv-show__ember { width: 0.7rem; height: 0.7rem; margin: -0.35rem 0 0 -0.35rem; background: radial-gradient(circle, #ffd27a 0 25%, rgba(255, 90, 0, 0.7) 40%, transparent 70%); }
+.cv-show__bolt { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cv-show__bolt path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.cv-show__bolt-glow { stroke: rgba(120, 190, 255, 0.55); stroke-width: 12; }
+.cv-show__bolt-core { stroke: #fff; stroke-width: 3; }
+
+/* A banknote in the first-blood money rain. */
+.cv-show__bill {
+  position: absolute; left: 0; top: 0; width: 3.4rem; height: 1.6rem; margin: -0.8rem 0 0 -1.7rem; border-radius: 0.15rem;
+  background: radial-gradient(circle at 50% 50%, #e9f7d9 0 0.5rem, transparent 0.55rem), linear-gradient(90deg, #2f8f4e 0 8%, #56bf70 8% 92%, #2f8f4e 92% 100%);
+  box-shadow: inset 0 0 0 1.5px #1c5c31, inset 0 0 0 3.5px #9be2aa;
+}
+.cv-show__bill::after { content: "$"; position: absolute; inset: 0; display: grid; place-items: center; font: 800 0.9rem/1 var(--cv-sub); color: #1c5c31; }
+
+/* A firework. */
+.cv-show__pop {
+  position: absolute; width: 11rem; height: 11rem; margin: -5.5rem 0 0 -5.5rem; border-radius: 50%;
+  background: repeating-conic-gradient(currentColor 0 4deg, transparent 4deg 22.5deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 19%, #000 44%, transparent 70%); mask: radial-gradient(circle, transparent 0 16%, #000 19%, #000 44%, transparent 70%);
+}
+
+.cv-show__card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; padding: 1.5rem 1rem; text-align: center; }
+/* Tier lettering: a gradient face over a thick dark outline. The letter itself is the
+   outline and a second copy (::after, from data-ch) is the face, so nothing needs a filter. */
+.cv-show__tier {
+  margin: 0; white-space: nowrap; will-change: transform;
+  font-family: var(--cv-display); font-size: clamp(1.7rem, 9.5cqw, 9rem); line-height: 1.05; letter-spacing: 0.03em; text-transform: uppercase;
+  --rim: #4a1c00; --drop: #1d0a00; --glow: rgba(255, 170, 0, 0.85);
+  --face: linear-gradient(180deg, #fffbe6 0, #ffe27a 30%, #ffb300 58%, #ff7a00 80%, #ffd25c 100%);
+}
+.cv-show__tier span {
+  position: relative; display: inline-block;
+  color: var(--rim); -webkit-text-stroke: 0.14em var(--rim);
+  text-shadow: 0 0.09em 0 var(--drop), 0 0 0.35em var(--glow);
+}
+.cv-show__tier span::after {
+  content: attr(data-ch); position: absolute; left: 0; top: 0;
+  color: transparent; -webkit-text-stroke: 0; text-shadow: none;
+  background: var(--face); -webkit-background-clip: text; background-clip: text;
+}
+.cv-mine__show--blood .cv-show__tier { font-size: clamp(1.8rem, 11cqw, 11rem); --rim: #3a0500; --drop: #150200; --glow: rgba(255, 70, 20, 0.95); --face: linear-gradient(180deg, #ffffff 0, #ffe9a8 24%, #ff5a1f 55%, #c4140a 80%, #ffb35c 100%); }
+.cv-mine__show--mega .cv-show__tier { font-size: clamp(1.8rem, 10.5cqw, 10rem); }
+.cv-mine__show--nice .cv-show__tier, .cv-mine__show--bonus .cv-show__tier { font-size: clamp(1.6rem, 8cqw, 7.5rem); }
+.cv-show__team {
+  max-width: 92%; margin: 0.2rem 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--cv-sub); font-weight: 800; font-size: clamp(1.25rem, 4.4cqw, 4rem); line-height: 1.1; color: #fff4e6;
+  text-shadow: 0 3px 0 #2a0e00, 0 0 18px #000, 0 0 6px #000;
+}
+.cv-show__prize { display: flex; align-items: center; justify-content: center; gap: clamp(0.5rem, 2cqw, 1.25rem); }
+.cv-show__gem { display: inline-flex; }
+.cv-show__gem .cv-gem { width: clamp(2.6rem, 9cqw, 7.5rem); height: clamp(2.6rem, 9cqw, 7.5rem); filter: drop-shadow(0 0 14px currentColor); }
+.cv-show__pts { display: inline-block; font-family: var(--cv-sub); font-weight: 800; font-size: clamp(2rem, 8cqw, 7.5rem); line-height: 1; font-variant-numeric: tabular-nums; color: #ffd25c; text-shadow: 0 4px 0 #6b3a0c, 0 0 26px rgba(255, 190, 60, 0.95), 0 0 6px #000; }
+.cv-show__meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3rem 0.6rem; margin: 0.1rem 0 0; font-family: var(--cv-sub); font-weight: 800; font-size: clamp(0.95rem, 2.6cqw, 2rem); color: #f1e9cf; text-shadow: 0 2px 0 #1d0a00, 0 0 10px #000; }
+.cv-show__meta .cv-chip { font-size: 0.7em; text-shadow: none; background: rgba(13, 9, 7, 0.75); color: #f1e9cf; border-color: rgba(255, 207, 138, 0.45); }
+
+@media (max-width: 767.98px) {
+  .cv-mine { padding: 0.8rem 0.7rem 0.7rem; }
+  .cv-mine__pit { --surface: 5.4rem; --gutter: 2.6rem; min-width: calc(var(--lanes) * 4.6rem + var(--gutter)); height: clamp(22rem, 58vh, 30rem); }
+  .cv-lane__name { font-size: 0.8rem; }
+}
+
+/* Still tiers: no idle loops. Transitions are already flattened by ncwsite.css. */
+@media (prefers-reduced-motion: reduce) {
+  .cv-mine__live::before, .cv-mine__pit::after, .cv-lane__hole::after, .cv-lane__sprite, .cv-lane__pick,
+  .cv-lane__gems .cv-gem.is-new { animation: none !important; }
+}
+html.cv-simple .cv-mine__live::before, html.cv-simple .cv-mine__pit::after, html.cv-simple .cv-lane__hole::after,
+html.cv-simple .cv-lane__sprite, html.cv-simple .cv-lane__pick, html.cv-simple .cv-lane__gems .cv-gem.is-new { animation: none !important; }

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "macros/cave.html" import cave_static, chamber, loading with context %}
+{% from "macros/cave.html" import chamber with context %}
 
 {% block content %}
-  {{ chamber(_("Scoreboard"), bubble=_("Three chests, three champions.")) }}
+  {{ chamber(_("Scoreboard"), bubble=_("Deeper shaft, bigger haul.")) }}
 
   <div class="container cv-rank-wrap">
     {% include "components/errors.html" %}
@@ -17,31 +17,39 @@
         </nav>
       </template>
 
-      <div x-show="standings.length">
-        {#- Prize-pool podium: silver, gold, bronze chests. Everyone keeps their real place number. -#}
-        <ol class="cv-podium" aria-label="{% trans %}Top three{% endtrans %}">
-          <template x-for="(standing, index) in standings.filter(i => activeBracket ? i.bracket_id==activeBracket : true).slice(0, 3)" :key="standing.account_id + '-' + index">
-            <li class="cv-podium__slot" :class="'cv-podium__slot--' + (index + 1)">
-              <img class="cv-podium__chest" :src="{{ (cave_static ~ 'img/scenes/chest-') | tojson | forceescape }} + (index + 1) + '.webp'" alt="">
-              <span class="cv-podium__place" x-text="{{ [_('1st place'), _('2nd place'), _('3rd place')] | tojson | forceescape }}[index]"></span>
-              <a class="cv-podium__name" :href="standing.account_url" x-text="standing.name"></a>
-              <span class="cv-podium__score"><span x-text="standing.score" data-cv-count></span> <small>{% trans %}pts{% endtrans %}</small></span>
-              <template x-if="standing.bracket_name">
-                <span class="cv-chip" x-text="standing.bracket_name"></span>
-              </template>
-            </li>
-          </template>
-        </ol>
-      </div>
-
-      <div class="cv-slab cv-graph">
-        <p class="cv-kicker">{% trans %}Depth over time{% endtrans %}</p>
-        <div id="score-graph" class="align-items-center" :class="{'d-flex': show, 'd-none': !show}" x-data="ScoreboardDetail" x-ref="scoregraph" @bracket-change.window="activeBracket=$event.detail; update();">
-          <div class="col-md-12 text-center">
-            {{ loading() }}
+      {#- "The dig": one shaft per account, deeper = more points. Built and animated by
+          js/mine.js from /api/v1/scoreboard/top/<n>; the table below stays the full ranking.
+          x-ignore keeps Alpine out of it. -#}
+      {%- set mine_strings = {
+        "you": _("You"),
+        "first_blood": _("First blood"),
+        "bonus": _("Bonus"),
+        "sound_on": _("Sound on"),
+        "sound_off": _("Sound off"),
+        "sound_hint": _("Turn win-screen sounds on or off"),
+        "tier_nice": _("Nice find!"),
+        "tier_big": _("Big find!"),
+        "tier_mega": _("Mega find!"),
+        "tier_bonus": _("Bonus!"),
+        "tier_blood": _("First blood!"),
+      } -%}
+      <section class="cv-slab cv-mine" id="cv-mine" x-ignore hidden data-strings="{{ mine_strings | tojson | forceescape }}">
+        <header class="cv-mine__head">
+          <p class="cv-kicker">{% trans %}The dig{% endtrans %} <span class="cv-mine__live">{% trans %}Live{% endtrans %}</span></p>
+          {#- One-click switch for the theme's sound effects (same setting as the navbar's volume menu). -#}
+          <button type="button" class="cv-mine__sound" aria-pressed="false"><i class="fas fa-volume-xmark" aria-hidden="true"></i> <span></span></button>
+          <ul class="cv-mine__legend" aria-label="{% trans %}Gems{% endtrans %}"></ul>
+        </header>
+        {#- Decorative: the table carries the same ranking for assistive tech. -#}
+        <div class="cv-mine__stage" aria-hidden="true">
+          <div class="cv-mine__scroll">
+            <div class="cv-mine__pit">
+              <div class="cv-mine__ruler"></div>
+              <div class="cv-mine__lanes"></div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       <div x-show="standings.length">
         <table class="table cv-table align-middle">
@@ -71,25 +79,18 @@
       </div>
 
       <div x-show="! standings.length">
-        <p class="cv-empty-line">{% trans %}The chests are still sealed. Scoreboard is empty.{% endtrans %}</p>
+        <p class="cv-empty-line">{% trans %}Nobody has broken ground yet. Scoreboard is empty.{% endtrans %}</p>
       </div>
     </div>
   </div>
 {% endblock %}
 
+{% block stylesheets %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='ncwsite', path='css/mine.css', v='9') }}">
+{% endblock %}
+
 {% block scripts %}
-  <script>
-    {#- Merged into core's echarts option: ember palette and the site's type. -#}
-    (function () {
-      var light = document.documentElement.getAttribute("data-bs-theme") === "light";
-      var ink = light ? "#2a1d14" : "#f1e9cf";
-      window.scoreboardChartOptions = {
-        color: ["#ffd25c", "#ff8a3c", "#f1e9cf", "#e05a3f", "#7fd1c7", "#c98a2e", "#b58cff", "#9fd36b", "#d8dde2", "#ff5a7a"],
-        textStyle: { fontFamily: "Quicksand, sans-serif", color: ink },
-        title: { textStyle: { fontFamily: "Antropos, Saira Condensed, sans-serif", fontSize: 22, fontWeight: "normal", color: light ? "#a3321f" : "#ffb35c" } },
-        legend: { textStyle: { color: ink } },
-      };
-    })();
-  </script>
   {{ Assets.js("assets/js/scoreboard.js") }}
+  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/mine.js', v='10') }}" defer></script>
 {% endblock %}

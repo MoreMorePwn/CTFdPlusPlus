@@ -76,7 +76,16 @@
         // Every voice runs through one gain node so the volume slider scales them all.
         this.master = this.ctx.createGain();
         this.master.gain.value = this.level();
-        this.master.connect(this.ctx.destination);
+        // The scoreboard's win screen layers a dozen sounds at once; a compressor keeps
+        // the sum from clipping. Single UI ticks sit far below its threshold.
+        const squash = this.ctx.createDynamicsCompressor();
+        squash.threshold.value = -14;
+        squash.knee.value = 12;
+        squash.ratio.value = 8;
+        squash.attack.value = 0.003;
+        squash.release.value = 0.18;
+        this.master.connect(squash);
+        squash.connect(this.ctx.destination);
         this.loadFiles();
       }
       // Browsers refuse to start audio before the first gesture; unlock() resumes it then.
@@ -133,15 +142,43 @@
       const failed = this.customFailed || (this.customFailed = new Set());
       const ok = this.custom().tracks.filter(u => !failed.has(u));
       if (!ok.length) return this.victoryFallback();
-      const pool = ok.length > 1 ? ok.filter(u => u !== avoid) : ok;
-      const url = pool[Math.floor(Math.random() * pool.length)];
+      // A shuffled bag: every track plays once before any of them repeats.
+      let bag = (this.customBag || []).filter(u => ok.includes(u) && u !== avoid);
+      if (!bag.length) bag = ok.length > 1 ? ok.filter(u => u !== avoid) : ok.slice();
+      const url = bag[Math.floor(Math.random() * bag.length)];
+      this.customBag = bag.filter(u => u !== url);
       this.decode(url)
-        .then(buffer => { this.buffers.victory = [buffer]; this.customUrl = url; })
+        .then(buffer => { this.measure(buffer); this.buffers.victory = [buffer]; this.customUrl = url; })
         .catch(() => {
           failed.add(url);
           const have = this.buffers.victory && this.buffers.victory.length;
           if (!have) this.loadCustomVictory(avoid);
         });
+    },
+
+    // Admin tracks come at any loudness (one upload was 15 dB hotter than another), so
+    // each is measured once after decoding and all play at the same level: cvTrim is the
+    // gain that brings the track's RMS to -8 dBFS (the master compressor catches the
+    // peaks of a quiet track that had to be raised), and cvLead skips silence at its start.
+    measure(buffer) {
+      try {
+        const x = buffer.getChannelData(0);
+        const y = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : x;
+        const step = 4;
+        const floor = 0.02;
+        let first = -1;
+        let last = 0;
+        for (let i = 0; i < x.length; i += step) {
+          if (x[i] > floor || x[i] < -floor) { if (first < 0) first = i; last = i; }
+        }
+        if (first < 0) return;
+        let sum = 0;
+        let n = 0;
+        for (let i = first; i <= last; i += step) { sum += (x[i] * x[i] + y[i] * y[i]) / 2; n++; }
+        const rms = Math.sqrt(sum / Math.max(1, n));
+        buffer.cvTrim = Math.min(3, Math.max(0.2, 0.4 / Math.max(rms, 0.001)));
+        buffer.cvLead = Math.max(0, first / buffer.sampleRate - 0.01);
+      } catch (e) { /* played as it is */ }
     },
 
     victoryFallback() {
@@ -177,30 +214,63 @@
         .catch(() => {});
     },
 
-    sample(name, vol) {
+    sample(name, vol, rate) {
       const list = this.buffers[name];
       if (!list || !list.length) return null;
       const src = this.ctx.createBufferSource();
       const gain = this.ctx.createGain();
-      gain.gain.value = vol;
       src.buffer = list[Math.floor(Math.random() * list.length)];
+      gain.gain.value = vol * (src.buffer.cvTrim || 1); // see measure()
+      if (rate) src.playbackRate.value = rate;
       src.connect(gain).connect(this.master);
-      src.start();
+      src.start(0, src.buffer.cvLead || 0);
       return { src, gain };
     },
 
-    playTrack(name) {
+    // level (optional, default 1) scales this one play, for music that sits under other sounds.
+    playTrack(name, level) {
       if (!this.audible() || !this.ensure()) return false;
+      const ua = navigator.userActivation;
+      if (this.ctx.state !== "running" && ua && !ua.hasBeenActive) return false;
       this.stopTrack(0.05);
       const scale = this.trackGain && name in this.trackGain ? this.trackGain[name] : 1;
-      this.track = this.sample(name, 0.75 * scale);
-      if (this.track) this.track.src.onended = () => { this.track = null; };
+      const base = 0.75 * scale;
+      this.track = this.sample(name, base * (level === undefined ? 1 : level));
+      if (this.track) {
+        const mine = this.track;
+        mine.base = base * (mine.src.buffer.cvTrim || 1);
+        mine.src.onended = () => { if (this.track === mine) this.track = null; };
+      }
       // Swap in another random admin track for the next solve (one download).
       if (this.track && name === "victory" && this.customUrl && !this.useManifestVictory
           && this.custom().tracks.length > 1) {
         this.loadCustomVictory(this.customUrl);
       }
       return !!this.track;
+    },
+
+    // The admins' solve music as backing for something longer than one sound (the
+    // scoreboard's win screens): a random track of the pool, and another one next time.
+    // False when no admin track is loaded, so the caller can fall back to its own
+    // jingles. onEnd runs when the track plays to its end (not when it is stopped).
+    playBacking(level, onEnd) {
+      if (!this.custom().tracks.length || this.useManifestVictory) return false;
+      if (!this.playTrack("victory", level)) return false;
+      const t = this.track;
+      const ended = t.src.onended;
+      t.src.onended = () => {
+        const natural = this.track === t;
+        ended();
+        if (natural && onEnd) onEnd();
+      };
+      return true;
+    },
+
+    // Fade the playing track to level (1 = its normal volume) over secs.
+    trackLevel(level, secs) {
+      const t = this.track;
+      if (!t) return;
+      t.gain.gain.setTargetAtTime(t.base * level, this.ctx.currentTime, Math.max(0.01, (secs || 0.3) / 3));
     },
 
     stopTrack(fade) {
@@ -253,7 +323,7 @@
     },
 
     // Rapid-fire sounds (cursor, typing) are throttled so they never smear.
-    gap: { move: 0.04, hover: 0.05, type: 0.035, tab: 0.05, spin_tick: 0.035 },
+    gap: { move: 0.04, hover: 0.05, type: 0.035, tab: 0.05, spin_tick: 0.035, dig: 0.06, win_tick: 0.035, win_coins: 0.09, win_letter: 0.02, win_bell: 0.07, win_pop: 0.05, win_sparkle: 0.07, win_boom: 0.04, win_thunder: 0.1, win_fire: 0.8, win_cash: 0.2 },
 
     // Perceptual curve: 50% on the slider sounds like half as loud.
     level() {
@@ -264,12 +334,22 @@
       return this.on && this.volume > 0;
     },
 
-    play(name) {
+    // opts (all optional): vol scales this one play (1 = normal); rate is the playback
+    // speed of a recording, so 2 is an octave up (the synth voices use it as a pitch
+    // factor); dur is the length in seconds of the voices that stretch (win_riser).
+    play(name, opts) {
       if (!this.audible() || !this.ensure()) return;
+      // Until the visitor has clicked or pressed a key the browser keeps audio suspended.
+      // Sounds started now would all go off together at that first click, so drop them.
+      const ua = navigator.userActivation;
+      if (this.ctx.state !== "running" && ua && !ua.hasBeenActive) return;
       const now = this.ctx.currentTime;
       if (this.gap[name] && now - (this.last[name] || 0) < this.gap[name]) return;
       this.last[name] = now;
-      if (this.sample(name, 0.8)) return;
+      const vol = opts && opts.vol != null ? opts.vol : 1;
+      const rate = (opts && opts.rate) || 1;
+      const dur = (opts && opts.dur) || 1.2;
+      if (this.sample(name, 0.8 * vol, rate)) return;
       const n = (d, o) => this.noise(d, o);
       const t = (f, d, o) => this.tone(f, d, o);
       switch (name) {
@@ -350,6 +430,92 @@
           t(1319, 0.4, { type: "triangle", vol: 0.05, at: 0.08 });
           t(1976, 0.5, { type: "sine", vol: 0.03, at: 0.16 });
           break;
+        case "dig": // a pickaxe bites into rock
+          n(0.05, { vol: 0.12, from: 2400, to: 700, q: 1.2 });
+          t(1900 + Math.random() * 500, 0.06, { type: "triangle", vol: 0.04, to: 900 });
+          t(140, 0.09, { vol: 0.08, to: 80 });
+          break;
+        // Scoreboard win screen (js/mine.js).
+        case "win_slam": // the screen lands
+          t(80, 0.5, { vol: 0.3 * vol, to: 40 });
+          n(0.25, { vol: 0.12 * vol, from: 2400, to: 300, q: 0.6 });
+          break;
+        case "win_nice":
+        case "win_bonus": // three rising steel-drum notes
+          [659.25, 783.99, 1046.5].forEach((f, i) => t(f, 0.3, { type: "triangle", vol: 0.05, at: i * 0.09 }));
+          break;
+        case "win_big":
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => t(f, 0.35, { type: "triangle", vol: 0.055, at: i * 0.09 }));
+          break;
+        case "win_mega":
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => t(f, 0.4, { type: "triangle", vol: 0.06, at: i * 0.1 }));
+          [523.25, 783.99, 1046.5].forEach(f => t(f, 0.9, { vol: 0.035, at: 0.55, attack: 0.02 }));
+          break;
+        case "win_blood": { // jackpot: a ringing bell under a fanfare
+          for (let i = 0; i < 9; i++) t(i % 2 ? 1760 : 2093, 0.12, { type: "triangle", vol: 0.05, at: 0.1 + i * 0.125 });
+          [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => t(f, 0.45, { type: "triangle", vol: 0.06, at: 0.2 + i * 0.12 }));
+          [523.25, 659.25, 783.99, 1046.5].forEach(f => t(f, 1.4, { vol: 0.04, at: 1.0, attack: 0.03 }));
+          t(70, 0.6, { vol: 0.3, to: 38 });
+          break;
+        }
+        case "win_riser": // tension rising under the last pickaxe swings (synth only, any length)
+          n(dur, { vol: 0.09 * vol, from: 250, to: 7000, q: 1.4 });
+          t(160, dur, { type: "sawtooth", vol: 0.03 * vol, to: 1100, attack: dur * 0.5 });
+          t(320, dur, { type: "triangle", vol: 0.03 * vol, to: 2200, attack: dur * 0.5 });
+          break;
+        case "win_crack": // the rock splits open
+          t(60, 0.6, { vol: 0.35 * vol, to: 30 });
+          n(0.35, { vol: 0.2 * vol, from: 5000, to: 400, q: 0.5 });
+          n(0.12, { vol: 0.12 * vol, from: 7000, to: 3000, type: "highpass" });
+          break;
+        case "win_bell": // one strike of the alarm bell
+          t(1975 * rate, 0.14, { type: "triangle", vol: 0.04 * vol });
+          t(2960 * rate, 0.1, { vol: 0.015 * vol });
+          break;
+        case "win_letter": // a letter slams down
+          t(200 * rate, 0.06, { vol: 0.12 * vol, to: 90 });
+          n(0.03, { vol: 0.05 * vol, from: 1500, to: 500 });
+          break;
+        case "win_pop": // a firework pop
+          n(0.12, { vol: 0.1 * vol, from: 6000 * rate, to: 1500, q: 0.7 });
+          t(180, 0.1, { vol: 0.08 * vol, to: 70 });
+          break;
+        case "win_sparkle":
+          t(2600 + Math.random() * 1800, 0.12, { type: "triangle", vol: 0.02 * vol });
+          break;
+        case "win_coins": // a handful of coins
+          for (let i = 0; i < 5; i++) t(2200 + Math.random() * 1600, 0.09, { type: "triangle", vol: 0.018, at: i * 0.05 + Math.random() * 0.03 });
+          break;
+        case "win_tick": // the points rolling up
+          t(1100 * rate, 0.035, { type: "square", vol: 0.018 * vol });
+          break;
+        case "win_boom": // an explosion
+          t(70 * rate, 0.7, { vol: 0.4 * vol, to: 28 });
+          n(0.5, { vol: 0.25 * vol, from: 4000, to: 200, q: 0.4 });
+          break;
+        case "win_thunder": // a crack, then the rumble rolling away
+          n(0.08, { vol: 0.25 * vol, from: 8000, to: 2000, type: "highpass" });
+          n(1.8, { vol: 0.22 * vol, from: 900 * rate, to: 80, q: 0.5, at: 0.04 });
+          t(55, 1.6, { vol: 0.18 * vol, to: 35, at: 0.04 });
+          break;
+        case "win_cash": // banknotes fluttering
+          n(0.25, { vol: 0.05 * vol, from: 2500 * rate, to: 5000, q: 0.6 });
+          break;
+        case "win_fire": // flames
+          n(3, { vol: 0.07 * vol, from: 700, to: 500, q: 0.4 });
+          break;
+        case "win_out": // the win screen is swept away
+          n(0.3, { vol: 0.08 * vol, from: 3200, to: 500, q: 0.8 });
+          n(0.2, { vol: 0.04 * vol, from: 6000, to: 3000, type: "highpass", at: 0.08 });
+          break;
+        case "win_bank": // the gem is banked: an arcade coin
+          t(1318, 0.08, { type: "square", vol: 0.03 * vol });
+          t(1760, 0.32, { type: "square", vol: 0.03 * vol, at: 0.08 });
+          break;
+        case "win_total": // the roll lands: a ding
+          t(1568, 0.5, { type: "triangle", vol: 0.07 });
+          t(2349, 0.4, { type: "triangle", vol: 0.035, at: 0.02 });
+          break;
         case "miss": // a dull thud and a low "nope"
           t(150, 0.18, { vol: 0.2, to: 70 });
           n(0.12, { vol: 0.08, from: 600, to: 150, q: 0.5 });
@@ -374,7 +540,13 @@
       this.paint();
     },
 
+    // Other controls (the scoreboard's own sound switch) follow the navbar's through this.
+    announce() {
+      window.dispatchEvent(new CustomEvent("cave:sound", { detail: { on: this.on, volume: this.volume } }));
+    },
+
     paint() {
+      this.announce();
       const box = doc.querySelector(".cv-volume");
       if (!box) return;
       const v = this.volume;
@@ -1000,29 +1172,20 @@
     });
   }
 
-  // Podium chests rise (silver, gold, bronze) and the table rows slide in once Alpine fills them.
+  // Scoreboard table rows slide in once Alpine fills them (the mine above is js/mine.js).
   function rankings() {
-    const podium = doc.querySelector(".cv-podium");
     const body = doc.querySelector(".cv-rank .cv-table tbody");
-    if (!podium && !body) return;
+    if (!body) return;
     let queued = false;
     const run = () => {
       queued = false;
       if (!moving()) return;
-      const g = gsap();
-      const slots = Array.from(podium ? podium.querySelectorAll(".cv-podium__slot:not([data-cv-in])") : []);
-      slots.forEach(s => { s.dataset.cvIn = "1"; });
-      const order = s => (s.classList.contains("cv-podium__slot--1") ? 1 : s.classList.contains("cv-podium__slot--2") ? 0 : 2);
-      slots.sort((a, b) => order(a) - order(b));
-      if (slots.length) {
-        g.fromTo(slots, { y: 80, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7, ease: "back.out(1.5)", stagger: 0.14, clearProps: "transform,opacity,visibility" });
-      }
-      const rows = Array.from(body ? body.querySelectorAll("tr:not([data-cv-in])") : []);
+      const rows = Array.from(body.querySelectorAll("tr:not([data-cv-in])"));
       rows.forEach(r => { r.dataset.cvIn = "1"; });
-      if (rows.length) g.fromTo(rows.slice(0, 30), { x: -24, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.35, stagger: 0.025, ease: "power3.out", delay: 0.3, clearProps: "transform,opacity,visibility" });
+      if (rows.length) gsap().fromTo(rows.slice(0, 30), { x: -24, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.35, stagger: 0.025, ease: "power3.out", delay: 0.3, clearProps: "transform,opacity,visibility" });
     };
     const queue = () => { if (!queued) { queued = true; window.requestAnimationFrame(run); } };
-    [podium, body].forEach(n => { if (n) new MutationObserver(queue).observe(n, { childList: true, subtree: true }); });
+    new MutationObserver(queue).observe(body, { childList: true, subtree: true });
     queue();
   }
 

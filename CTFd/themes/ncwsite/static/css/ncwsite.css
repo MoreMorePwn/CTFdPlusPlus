@@ -1592,49 +1592,7 @@ body.cv .modal-content.cv-dialog {
 }
 .cv-brackets__item.active { background: var(--cv-rust); border-color: transparent; color: var(--cv-cream); }
 
-.cv-podium {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
-  gap: clamp(0.5rem, 2vw, 1.25rem);
-  max-width: 56rem;
-  margin: 0 auto 2.5rem;
-  padding: 0;
-  list-style: none;
-}
-.cv-podium__slot {
-  --rim: #d8dde2;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
-  padding: 1.5rem 0.75rem 1.4rem;
-  border: 2px solid var(--rim);
-  border-radius: 20px 26px 18px 28px / 24px 18px 26px 20px;
-  background: linear-gradient(170deg, rgba(48, 34, 24, 0.95), rgba(18, 12, 8, 0.96));
-  box-shadow: 0 0 26px color-mix(in srgb, var(--rim) 35%, transparent), 0 18px 36px rgba(0, 0, 0, 0.55);
-  text-align: center;
-  color: #f1e9cf;
-}
-.cv-podium__slot--1 { --rim: #ffd25c; grid-column: 2; grid-row: 1; margin-bottom: 2.5rem; }
-.cv-podium__slot--2 { --rim: #d8dde2; grid-column: 1; grid-row: 1; }
-.cv-podium__slot--3 { --rim: #e08a4a; grid-column: 3; grid-row: 1; }
-.cv-podium__chest { height: clamp(3rem, 7vw, 5rem); width: auto; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
-.cv-podium__slot--1 .cv-podium__chest { height: clamp(4rem, 10vw, 7rem); animation: cv-float 3s ease-in-out infinite; }
-@keyframes cv-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-.cv-podium__place { margin-top: 0.75rem; font-family: var(--cv-sub); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.3em; text-transform: uppercase; color: rgba(241, 233, 207, 0.8); }
-.cv-podium__name { max-width: 100%; font-family: var(--cv-sub); font-weight: 800; font-size: clamp(1rem, 2.2vw, 1.4rem); color: #f1e9cf; text-decoration: none; overflow-wrap: anywhere; }
-.cv-podium__name:hover { color: var(--cv-torch); }
-.cv-podium__score { font-family: var(--cv-sub); font-weight: 800; font-size: clamp(1.2rem, 3vw, 2rem); color: var(--cv-gold); text-shadow: 0 0 12px rgba(255, 190, 60, 0.6), 0 2px 0 #6b3a0c; }
-.cv-podium__score small { font-size: 0.5em; letter-spacing: 0.1em; color: rgba(241, 233, 207, 0.7); text-shadow: none; }
-@media (max-width: 575.98px) {
-  .cv-podium__slot { padding: 1rem 0.35rem; }
-  .cv-podium__slot--1 { margin-bottom: 1.5rem; }
-  .cv-podium__place { letter-spacing: 0.12em; font-size: 0.6rem; }
-}
-
+/* Score graph on the user and team pages (macros/journal.html). */
 .cv-graph { margin-bottom: 2rem; padding: 1.25rem 1.25rem 0.5rem; overflow: hidden; }
 .cv-graph #score-graph { min-height: 280px; }
 .cv-table__place { font-family: var(--cv-sub); font-weight: 800; color: var(--cv-ember); }
@@ -2218,7 +2176,7 @@ html.cv-is-leaving .cv-shaft__crack { animation: cv-crack 1.4s ease-in-out 0.45s
   .cv-world__motes, .cv-world__torch { display: none; }
   .cv-entrance__glow, .cv-entrance__mascot, .cv-chamber__mascot, .cv-pass__mascot, .cv-lost__mascot,
   .cv-mural__fire, .cv-mural__fireglow, .cv-glow::before, .cv-lantern__body, .cv-lantern__flame, .cv-lantern__halo, .cv-lantern__light, .cv-deeper__go span,
-  .cv-podium__chest, .cv-shaft__text, .cv-splash.is-holding .cv-splash__prompt-key { animation: none !important; }
+  .cv-shaft__text, .cv-splash.is-holding .cv-splash__prompt-key { animation: none !important; }
   body.cv *, body.cv *::before, body.cv *::after { transition-duration: 0.01ms !important; }
   html.cv-arriving .cv-shaft { visibility: hidden; }
 }
@@ -2227,7 +2185,7 @@ html.cv-simple .cv-entrance__glow, html.cv-simple .cv-entrance__mascot, html.cv-
 html.cv-simple .cv-pass__mascot, html.cv-simple .cv-lost__mascot, html.cv-simple .cv-mural__fire,
 html.cv-simple .cv-mural__fireglow, html.cv-simple .cv-glow::before, html.cv-simple .cv-lantern__body, html.cv-simple .cv-lantern__flame,
 html.cv-simple .cv-lantern__halo, html.cv-simple .cv-lantern__light,
-html.cv-simple .cv-deeper__go span, html.cv-simple .cv-podium__chest, html.cv-simple .cv-shaft__text,
+html.cv-simple .cv-deeper__go span, html.cv-simple .cv-shaft__text,
 html.cv-simple .cv-splash.is-holding .cv-splash__prompt-key { animation: none !important; }
 html.cv-simple body.cv *, html.cv-simple body.cv *::before, html.cv-simple body.cv *::after { transition-duration: 0.01ms !important; }
 

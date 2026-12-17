@@ -42,6 +42,17 @@ def get_scoreboard_detail(count, bracket_id=None):
                 "team_id": solve.team_id,
                 "user_id": solve.user_id,
                 "value": frozen_values.get(solve.challenge_id, solve.challenge.value),
+                # Lets themes say what was solved (ncwsite's scoreboard names the
+                # challenge and colours its gems by category). Both are withheld for
+                # challenges that are not visible; account pages already show them.
+                "challenge_name": (
+                    solve.challenge.name if solve.challenge.state == "visible" else None
+                ),
+                "category": (
+                    solve.challenge.category
+                    if solve.challenge.state == "visible"
+                    else None
+                ),
                 "date": isoformat(solve.date),
             }
         )
@@ -54,6 +65,8 @@ def get_scoreboard_detail(count, bracket_id=None):
                 "team_id": award.team_id,
                 "user_id": award.user_id,
                 "value": award.value,
+                "challenge_name": None,
+                "category": None,
                 "date": isoformat(award.date),
             }
         )

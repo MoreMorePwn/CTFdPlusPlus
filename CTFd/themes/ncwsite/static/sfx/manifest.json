@@ -33,5 +33,59 @@
   "spin_start": "whoosh.mp3",
   "spin_tick": "knock-light.mp3",
   "spin_land": "latch.mp3",
-  "spin_reveal": "coins.mp3"
+  "spin_reveal": "coins.mp3",
+  "dig": [
+    "dig-1.mp3",
+    "dig-2.mp3",
+    "dig-3.mp3",
+    "dig-4.mp3",
+    "dig-5.mp3"
+  ],
+  "win_slam": "win-slam.mp3",
+  "win_nice": "win-nice.mp3",
+  "win_big": "win-big.mp3",
+  "win_mega": "win-mega.mp3",
+  "win_bonus": "win-bonus.mp3",
+  "win_blood": "win-blood.mp3",
+  "win_coins": [
+    "win-coins-1.mp3",
+    "win-coins-2.mp3",
+    "win-coins-3.mp3"
+  ],
+  "win_tick": "win-tick.mp3",
+  "win_total": "win-total.mp3",
+  "win_crack": "win-crack.mp3",
+  "win_bell": [
+    "win-bell-1.mp3",
+    "win-bell-2.mp3"
+  ],
+  "win_letter": "win-letter.mp3",
+  "win_pop": [
+    "win-fw-1.mp3",
+    "win-fw-2.mp3",
+    "win-fw-3.mp3",
+    "win-fw-4.mp3"
+  ],
+  "win_sparkle": [
+    "win-pop-1.mp3",
+    "win-pop-2.mp3",
+    "win-pop-3.mp3"
+  ],
+  "win_out": "win-out.mp3",
+  "win_bank": "win-bank.mp3",
+  "win_boom": [
+    "win-boom-1.mp3",
+    "win-boom-2.mp3",
+    "win-boom-3.mp3"
+  ],
+  "win_thunder": [
+    "win-thunder-1.mp3",
+    "win-thunder-2.mp3"
+  ],
+  "win_fire": "win-fire.mp3",
+  "win_cash": [
+    "win-cash-1.mp3",
+    "win-cash-2.mp3"
+  ],
+  "win_voice": "first-blood.mp3"
 }

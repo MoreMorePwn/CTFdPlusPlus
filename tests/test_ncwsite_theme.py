@@ -58,6 +58,26 @@ def test_ncwsite_home_is_the_cave_entrance(cave_app):
             "img/stickers/crown.webp",
             "img/logo/eagle-icon.png",
             "sfx/manifest.json",
+            "sfx/dig-1.mp3",
+            "sfx/win-slam.mp3",
+            "sfx/win-blood.mp3",
+            "sfx/win-tick.mp3",
+            "sfx/win-crack.mp3",
+            "sfx/win-out.mp3",
+            "sfx/win-cash-1.mp3",
+            "sfx/first-blood.mp3",
+            "sfx/win-boom-1.mp3",
+            "sfx/win-thunder-1.mp3",
+            "sfx/win-fire.mp3",
+            "sfx/win-fw-1.mp3",
+            "sfx/win-bank.mp3",
+            "sfx/win-bell-1.mp3",
+            "sfx/win-pop-1.mp3",
+            "sfx/dig-5.mp3",
+            "css/mine.css",
+            "js/mine.js",
+            "img/mine/miner-explorer.webp",
+            "img/mine/miner-dog.webp",
         ):
             assert client.get(f"/themes/ncwsite/static/{path}").status_code == 200, path
 
@@ -88,7 +108,13 @@ def test_ncwsite_renders_every_participant_page(cave_app):
                 assert "cv-volume__bars" in html, route
                 assert 'class="cv-chamber' in html, route
             assert "cv-board" in admin.get("/challenges").get_data(as_text=True)
-            assert "cv-podium" in admin.get("/scoreboard").get_data(as_text=True)
+            # The scoreboard is the mine: js/mine.js fills #cv-mine, the table stays below it.
+            board = admin.get("/scoreboard").get_data(as_text=True)
+            assert 'id="cv-mine"' in board and "cv-mine__lanes" in board
+            assert "js/mine.js" in board and "css/mine.css" in board
+            assert "&#34;tier_blood&#34;" in board and "cv-mine__stage" in board
+            assert "cv-mine__sound" in board
+            assert "cv-table" in board and "cv-podium" not in board
             assert "cv-roster" in admin.get("/users").get_data(as_text=True)
             assert "cv-chat" in admin.get("/notifications").get_data(as_text=True)
             # Plain background: no per-page blurred scene picture.

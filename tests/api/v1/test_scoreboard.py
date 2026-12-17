@@ -191,3 +191,29 @@ def test_scoreboard_detail_returns_different_counts():
             assert top_1_resp == client.get("/api/v1/scoreboard/top/1").get_json()
 
     destroy_ctfd(app)
+
+
+def test_scoreboard_detail_solves_carry_name_and_category():
+    """Solves in /api/v1/scoreboard/top/<n> name their challenge and category unless it is hidden"""
+    app = create_ctfd()
+    with app.app_context():
+        register_user(app, name="user1", email="user1@examplectf.com")
+        shown = gen_challenge(app.db, name="shown", value=100, category="Web")
+        hidden = gen_challenge(app.db, name="hidden", value=200, category="Secret")
+        shown_id, hidden_id = shown.id, hidden.id
+        hidden.state = "hidden"
+        app.db.session.commit()
+        gen_solve(app.db, user_id=2, challenge_id=shown_id)
+        gen_solve(app.db, user_id=2, challenge_id=hidden_id)
+        gen_award(app.db, user_id=2, value=50)
+        clear_standings()
+
+        with login_as_user(app, "user1") as client:
+            data = client.get("/api/v1/scoreboard/top/10").get_json()["data"]
+            solves = data["1"]["solves"]
+            by_challenge = {s["challenge_id"]: s["category"] for s in solves}
+            assert by_challenge == {shown_id: "Web", hidden_id: None, None: None}
+            names = {s["challenge_id"]: s["challenge_name"] for s in solves}
+            assert names == {shown_id: "shown", hidden_id: None, None: None}
+            assert "Secret" not in str(data) and "hidden" not in str(data)
+    destroy_ctfd(app)

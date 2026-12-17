@@ -82,8 +82,8 @@ Every participant page has its own layout:
   gold and carry a "Looted" chest tag. The challenge dialog is the site's
   "About NCW" plaque: hazard frame, rust title band, parchment body, grey stone
   submit band.
-- **Scoreboard**: the prize-pool chests as a podium (silver, gold, bronze),
-  graph slab and ranked rows.
+- **Scoreboard ("The dig")**: the standings drawn as a mine in cross-section, with the
+  ranked rows below it. See "The dig" further down.
 - **Login, register, reset password, confirm, team create/join/invite and
   enrollment**: the site's registration page: plaque title, an info tablet, the
   form slab and the explorer.
@@ -103,6 +103,90 @@ The cave is designed dark-first; light ("daylight") mode follows the core
 theme switch and the OS preference. Core theme fallback must stay enabled (the
 default).
 
+## The dig (scoreboard)
+
+`templates/scoreboard.html`, `static/js/mine.js` and `static/css/mine.css`.
+
+- **One shaft per account**, the top 10 from left to right. Depth is score, read off
+  the ruler on the left; the ruler rescales only when the leader outgrows it. The
+  top three carry the gold, silver and bronze chests, and the viewer's own shaft is
+  outlined and tagged "You".
+- **Every solve is a gem** set in the shaft wall at the depth it was found. The
+  colour and cut follow the challenge category (the legend above the pit says
+  which), the first solve of a challenge is a **diamond**, and a positive award
+  (for example a speedrun solve bonus) is a **gold nugget**. Hint costs and other
+  negative awards only make the shaft shallower.
+- **When a solve comes in** the other shafts dim and the miner swings the pickaxe 6
+  to 10 times, faster and faster, until the rock cracks. Then a slot-machine style
+  **win screen** takes over the whole page (above the navbar; it never takes
+  clicks): a flash and a shake, spinning rays in the gem's colour, the tier slammed
+  in letter by letter, the team, the gem, the points rolling up, the challenge and
+  its category, a fountain of gems and coins and fireworks. On top of that come
+  explosions (a fireball, a shockwave ring and sparks; one behind the lettering
+  as it lands and a chain of them when the points land), lightning strikes that
+  light the sky, and from "Big find!" up a wall of flames along the bottom with
+  embers rising and heat glowing in from the edges. A first blood also gets a
+  money rain (banknotes tumbling down from the top, `win_cash`) and an
+  announcer calling it (`win_voice`, `static/sfx/first-blood.mp3`; the music
+  steps back while the line is spoken). When the points land
+  there is a second slam and the letters bounce in a wave. After it the gem flies
+  up to the score, the shaft digs deeper and shafts that changed rank slide past
+  each other.
+- **Tiers** (longer and louder as they go up): "Nice find!" (3.6 s), "Big find!"
+  (4.8 s) and "Mega find!" (6 s) for solves worth under 40%, 40-75% and over 75% of
+  the most valuable solve so far; "Bonus!" (3.6 s) for awards; and "First blood!"
+  (9 s), the jackpot, which adds chasing marquee bulbs, side cannons and the most
+  fireworks. Finds are shown one at a time, oldest first. A backlog shows at most
+  6 per poll (first bloods are never the ones dropped) and plays at 0.7 of the
+  length. The lengths and counts are the `TIERS` table in `mine.js`.
+- **Sound** is off until the visitor turns it on, like the rest of the theme. The
+  "Sound off / Sound on" switch in the mine's header does it in one click (the
+  navbar speaker opens the volume menu instead), and that click is also the one
+  browsers require before a page may play audio, so a projector needs it once
+  after every reload. With sound on it is laid on thick: a first blood starts
+  about 240 sounds in 14 seconds.
+  - Build-up: `dig` on every swing, rising in pitch, pebbles after each,
+    `win_riser` under the last swings and `win_crack` as the rock splits.
+  - Win screen: `win_slam` (a deep thump), `win_letter` for every letter,
+    `win_tick` rising while the points roll, `win_bell` ringing for mega finds
+    and first bloods, `win_coins` without a break, `win_sparkle`, and `win_pop`
+    with every firework, `win_boom` with every explosion, `win_thunder` with
+    every lightning strike and `win_fire` while the flames burn.
+  - When the points land: `win_total` and another slam, then more slams as the
+    letters bounce.
+  - After it: `win_out` as the screen is swept away, `win_bank` as the gem
+    reaches the score and a few last `dig` hits as the shaft deepens.
+- **Backing music**: when the admins have uploaded solve music (Admin > Config >
+  Sounds, the same tracks the correct-flag screen plays), one of them plays
+  under the win screens. The tracks are a shuffled pool: every one plays once
+  before any repeats, and a track that ends mid-batch hands over to the next.
+  Every track is levelled to the same loudness after it is decoded (RMS -8
+  dBFS, silence at its start skipped), on the correct-flag screen too, so
+  uploads need no preparation. It starts as the first screen of a batch lands, drops
+  back while the next shaft is being dug, and fades out after the last gem is
+  banked; every batch starts the track from its beginning. Its level under the
+  effects is `music` in `window.CAVE_MINE` (0.4 by default, 0 turns it off),
+  multiplied by the admin's solve-music volume. Without uploaded music the win
+  screen plays its own jingle instead: an arcade arpeggio per tier (`win_nice`,
+  `win_bonus`, `win_big`, `win_mega`) or the `win_blood` fanfare, with more
+  chained once the points land.
+- To try a tier without a real solve, run `CAVE_MINE_API.preview("blood")` in the
+  browser console on the scoreboard (also `"mega"`, `"big"`, `"nice"`, `"bonus"`;
+  an optional second argument picks the shaft, 0 being the leader).
+- **Data**: `GET /api/v1/scoreboard/top/50`, polled every 15 seconds; new solves
+  are found by comparing polls, so nothing the API hides (a frozen scoreboard,
+  hidden accounts) is shown. The ranking table refetches when the mine changes.
+  Solves in that response carry `challenge_name` and `category` (both null for
+  awards and for challenges that are not visible). First bloods are worked out from the accounts
+  in the response, so they are exact for events with up to 50 accounts.
+- **Options**: set `window.CAVE_MINE = { lanes: 10, poll: 15000, fetch: 50, music: 0.4 }`
+  before `mine.js` loads (for example in the theme header) to change the number
+  of shafts, the polling interval in milliseconds, or how many accounts are requested.
+- In Simplified mode and with `prefers-reduced-motion` the mine still updates but
+  jumps to the new state, with no win screen. On narrow screens the pit scrolls sideways.
+- The miners are built from the sticker art by `tools/build_mine_sprites.py`
+  (needs Pillow); gems, pickaxe and rock are inline SVG and CSS.
+
 ## Assets and licences
 
 - `static/img/scenes`: cave paintings, the explorer mascot (three poses), chests,
@@ -120,4 +204,7 @@ default).
   site. Licence notes are next to the fonts.
 - `static/vendor`: GSAP 3.13.0 with CustomEase and CustomWiggle, under the GSAP
   Standard License (free, including commercial use). See `GSAP-LICENSE.md`.
-- `static/sfx`: no audio ships; everything is synthesized.
+- `static/img/mine`: the scoreboard miners, built from the stickers above by
+  `tools/build_mine_sprites.py`.
+- `static/sfx`: CC0 recordings with a synthesized fallback for every effect. Sources and
+  licences are in `static/sfx/README.md` and `CREDITS.txt`.
