@@ -8,9 +8,10 @@
  * Hooks for themes (all on `window`):
  *   speedrun:state   detail = state            every successful update
  *   speedrun:phase   detail = {state, previous} status / phase / wave / category changed
- *   speedrun:spin    detail = {spin, state, picker}        a picker overlay opened
- *   speedrun:tick    detail = {spin}                       the picker passed an item (sound hook)
- *   speedrun:landed  detail = {spin, state, late, picker}  the picker stopped on the result
+ *   speedrun:spin    detail = {spin, state, picker, startedAt, durationMs}        a picker overlay opened
+ *   speedrun:tick    detail = {spin}                                              the picker passed an item (sound hook)
+ *   speedrun:landed  detail = {spin, state, late, picker, startedAt, durationMs}  the picker stopped on the result
+ *   (startedAt: server ms the spin started; durationMs: its length here, see minDurationMs)
  * window.Speedrun exposes {state, now(), refresh(), strings}; window.SpeedrunPickers is the
  * picker registry (see the "pickers" section and README.md, "Theming the picker").
  */
@@ -181,8 +182,16 @@
     return ts - ref;
   }
 
+  // The spin's length on screen: the admin setting, or longer if the theme's picker asks
+  // for a minimum (ncwsite's wheel lands on the drop of its music). Every client of a
+  // theme picks the same picker, so the landing stays in sync.
+  function spinDuration(spin) {
+    var def = pickers[pickerName()] || pickers[DEFAULT_PICKER];
+    return Math.max(0, spin.duration_ms || 0, (def && Number(def.minDurationMs)) || 0);
+  }
+
   function spinEnd(spin) {
-    return spin.started_at + (spin.duration_ms || 0);
+    return spin.started_at + spinDuration(spin);
   }
 
   function spinKey(spin) {
@@ -757,6 +766,7 @@
    *     name: "dice",
    *     titles: { spinning: "Rolling for wave {n}", landed: "Up next" },   // optional
    *     showsResult: false,  // true: the picker shows the name itself; the shell's line is hidden
+   *     minDurationMs: 0,    // optional: never spin shorter than this (the admin's spin length otherwise)
    *     create: function (ctx) { ...; return { frame: fn(p), land: fn(), destroy: fn() }; }
    *   });
    *
@@ -1004,10 +1014,10 @@
     var candidates = spin.candidates.map(String);
     if (candidates.indexOf(String(spin.category)) === -1) candidates.push(String(spin.category));
     var key = spinKey(spin);
-    var duration = Math.max(0, spin.duration_ms || 0);
+    var def = pickers[pickerName()] || pickers[DEFAULT_PICKER];
+    var duration = spinDuration(spin);
     var start = spin.started_at;
     var end = start + duration;
-    var def = pickers[pickerName()] || pickers[DEFAULT_PICKER];
     var titles = def.titles || {};
 
     var w = st.wave || {};
@@ -1114,7 +1124,14 @@
       } catch (e) {
         closeBtn.focus();
       }
-      emit("speedrun:landed", { spin: spin, state: state, late: !!isLate, picker: def.name });
+      emit("speedrun:landed", {
+        spin: spin,
+        state: state,
+        late: !!isLate,
+        picker: def.name,
+        startedAt: start,
+        durationMs: duration,
+      });
       holdTimer = setTimeout(close, isLate ? LATE_HOLD_MS : LANDED_HOLD_MS);
     }
 
@@ -1192,7 +1209,7 @@
       resultEl.textContent = reducedMotion ? S.choosing : "";
       // Reduced motion: one still frame, then the reveal at the landing time.
       picker.frame(reducedMotion ? 0 : progressAt(now()));
-      emit("speedrun:spin", { spin: spin, state: st, picker: def.name });
+      emit("speedrun:spin", { spin: spin, state: st, picker: def.name, startedAt: start, durationMs: duration });
       raf = requestAnimationFrame(frame);
       // rAF is throttled in background tabs; make sure the landing still happens on time.
       setTimeout(function () {

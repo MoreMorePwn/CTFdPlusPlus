@@ -625,7 +625,10 @@ def test_admin_page_and_menu():
         assert 'name="game_mode"' not in config
         assert 'id="start-datetime"' not in config and 'id="paused"' not in config
         assert "Open Event settings" in config
-        assert "/plugins/speedrun/assets/speedrun.js" in app.plugin_scripts
+        assert any(
+            url.split("?")[0] == "/plugins/speedrun/assets/speedrun.js"
+            for url in app.plugin_scripts
+        )
 
         admin_action(admin, "game_mode", {"mode": "jeopardy"})
         page = admin.get("/admin/event").get_data(as_text=True)

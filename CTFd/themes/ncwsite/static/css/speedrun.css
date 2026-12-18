@@ -139,11 +139,24 @@ body.cv .sr-empty:not(.sr-empty--paused):not(.sr-empty--ended) .sr-empty__glyph 
 
 /* -------------------------------------------------------- the wheel picker */
 .sr-wheel {
+  position: relative;
   width: var(--sr-wheel-size);
   max-width: 100%;
-  filter: drop-shadow(var(--sr-wheel-glow));
+  transform-origin: 50% 51%;
+  will-change: transform; /* the beat kick and the creep before the drop (speedrun-wheel.js) */
 }
-.sr-wheel__svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sr-wheel__svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; overflow: visible; }
+.sr-pick--wheel { overflow-x: hidden; }
+.sr-pick--wheel .sr-pick__stage > :not(.sr-pick__picker) { position: relative; z-index: 2; }
+/* readable over the fire */
+.sr-pick--wheel .sr-pick__stage { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.85); }
+/* No "Next: ... opens in" line and no Close button: once the cut-in and the banner
+   have played, a click anywhere but the wheel closes it (speedrun-wheel.js), and so
+   does Escape; .sr-pick--tap-close marks that moment. */
+.sr-pick--wheel .sr-pick__caption,
+.sr-pick--wheel .sr-pick__close { display: none; }
+.sr-pick--tap-close { cursor: pointer; }
+.sr-pick--tap-close .sr-wheel__svg { cursor: default; }
 
 .sr-wheel__stop--rim { stop-color: var(--sr-wheel-rim); }
 .sr-wheel__stop--rim-hi { stop-color: var(--sr-wheel-rim-hi); }
@@ -164,6 +177,7 @@ body.cv .sr-empty:not(.sr-empty--paused):not(.sr-empty--ended) .sr-empty__glyph 
 .sr-wheel__bulb--alt { fill: var(--sr-wheel-bulb-alt); }
 .sr-wheel__face { stroke: var(--sr-seg-line); stroke-width: 1.2; stroke-linejoin: round; }
 .sr-wheel__label {
+  opacity: var(--sr-wheel-label-op, 1); /* fades while the wheel is a blur */
   fill: var(--sr-seg-ink);
   font-family: var(--cv-sub);
   font-weight: 800;
@@ -182,15 +196,245 @@ body.cv .sr-empty:not(.sr-empty--paused):not(.sr-empty--ended) .sr-empty__glyph 
 .sr-wheel__pointer-body { stroke: var(--sr-wheel-pointer-line); stroke-width: 1.6; stroke-linejoin: round; }
 .sr-wheel__pointer-pin { fill: var(--sr-wheel-hub-hi); stroke: var(--sr-wheel-pointer-line); stroke-width: 1.2; }
 
-/* Running lights while it spins, steady glow once it lands. */
-.sr-pick:not(.sr-pick--still) .sr-wheel:not(.sr-wheel--landed) .sr-wheel__bulb { animation: sr-wheel-bulb 0.5s steps(2, jump-none) infinite; }
-.sr-pick:not(.sr-pick--still) .sr-wheel:not(.sr-wheel--landed) .sr-wheel__bulb--alt { animation-delay: -0.25s; }
+/* The lights alternate on every beat of the music while it spins (data-beat is set by
+   speedrun-wheel.js), and glow steadily once it lands. */
+.sr-wheel[data-beat="0"] .sr-wheel__bulb--alt,
+.sr-wheel[data-beat="1"] .sr-wheel__bulb:not(.sr-wheel__bulb--alt) { opacity: 0.3; }
 .sr-wheel--landed .sr-wheel__seg:not(.sr-wheel__seg--win) { filter: brightness(0.55) saturate(0.75); transition: filter 0.5s ease; }
 .sr-wheel__seg--win .sr-wheel__face {
   stroke: var(--sr-seg-win-glow);
   stroke-width: 2.5;
   filter: drop-shadow(0 0 6px var(--sr-seg-win-glow));
 }
-@keyframes sr-wheel-bulb { 0% { opacity: 1; } 100% { opacity: 0.35; } }
 @media (max-height: 560px) { .sr-wheel { --sr-wheel-size: min(56vmin, 360px); } }
-@media (prefers-reduced-motion: reduce) { .sr-wheel__bulb { animation: none !important; } }
+
+/* ---------------------------------------------- the wave and the fire -------
+   speedrun-wheel.js draws the circular wave on a canvas behind the wheel (1.5 wheel
+   widths square, centred on the wheel, whose centre sits 51.2% down its box) and, after
+   the landing, the fire on a full-screen canvas between the overlay's backdrop and its
+   stage. Every light flares on a hard hit (data-hit). */
+.sr-wheel__viz { position: absolute; z-index: 0; left: 50%; top: 51.2%; width: 150%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: screen; }
+.sr-pick__fire { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+.sr-wheel[data-hit] .sr-wheel__bulb { opacity: 1; fill: #fff6d8; }
+
+/* ------------------------------------------------------- the reveal banner ---
+   Two beats after the wheel lands (speedrun-wheel.js): black bars and a slanted band in
+   the winning colour (--sr-rv-h, its hue) swipe across, the headline and a strip slide
+   in, and a glowing white burst blooms with the category name blown up inside it. The
+   name is sized by script to fit the box inside the solid white, and the light (rays,
+   bloom, specks) is drawn on a canvas that pulses on the beat. Clicks on it close the
+   overlay like any click outside the wheel. */
+.sr-reveal {
+  --sr-band-h: min(46vh, 52vw);
+  --sr-burst-d: min(62vh, 38vw);
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  font-family: var(--cv-sub);
+  text-shadow: none;
+}
+.sr-pick--revealed .sr-pick__stage { opacity: 0.25; transition: opacity 0.3s ease; }
+.sr-reveal__bars,
+.sr-reveal__band {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%) rotate(-4deg);
+}
+.sr-reveal__bars {
+  left: -20%;
+  right: -20%;
+  height: calc(var(--sr-band-h) + 18vh);
+  background: #070404;
+  animation: sr-rv-bars 0.2s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.sr-reveal__band {
+  left: -10%;
+  right: -10%;
+  height: var(--sr-band-h);
+  display: flex;
+  align-items: center;
+  padding-left: calc(10% + 4vw);
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 16px),
+    radial-gradient(ellipse 45% 70% at 28% 40%, hsla(var(--sr-rv-h), 90%, 48%, 0.85), transparent 70%),
+    radial-gradient(ellipse 40% 80% at 80% 75%, hsla(var(--sr-rv-h), 85%, 30%, 0.9), transparent 70%),
+    linear-gradient(100deg, hsl(var(--sr-rv-h), 75%, 18%), hsl(var(--sr-rv-h), 85%, 34%) 50%, hsl(var(--sr-rv-h), 75%, 22%));
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 60px rgba(0, 0, 0, 0.6);
+  animation: sr-rv-band 0.2s cubic-bezier(0.6, 0, 0.9, 0.5) both;
+}
+.sr-reveal__copy { position: relative; z-index: 1; max-width: 46vw; }
+.sr-reveal__head {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(1.8rem, 6vw, 5.4rem);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  color: #fff;
+  transform: skewX(-8deg);
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 28px rgba(0, 0, 0, 0.35);
+  animation: sr-rv-head 0.22s 0.04s cubic-bezier(0.6, 0, 0.9, 0.5) both;
+}
+.sr-reveal__strip {
+  display: inline-block;
+  margin: 0.7em 0 0 -16vw;
+  padding: 0.4em 2.4em 0.4em 16vw;
+  background: linear-gradient(90deg, #17151a 0 82%, transparent);
+  font-size: clamp(0.8rem, 1.6vw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #f3efe9;
+  animation: sr-rv-strip 0.26s 0.12s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.sr-reveal__burst {
+  position: absolute;
+  right: calc(10% + 5vw);
+  top: 50%;
+  width: var(--sr-burst-d);
+  aspect-ratio: 1;
+  margin-top: calc(var(--sr-burst-d) / -2);
+  animation: sr-rv-bloom 0.45s 0.08s cubic-bezier(0.2, 1.5, 0.35, 1) both;
+}
+/* the light (speedrun-wheel.js draws it): 2.2 times the burst, centred on it */
+.sr-reveal__fx { position: absolute; left: -60%; top: -60%; width: 220%; height: 220%; pointer-events: none; }
+/* The icon over the name, centred in the burst as one group; speedrun-wheel.js sizes
+   them so every corner stays inside the solid white (74% of the radius). */
+.sr-reveal__group {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.sr-reveal__icon {
+  display: block;
+  flex: none;
+  color: hsl(var(--sr-rv-h), 75%, 24%);
+  animation: sr-rv-name 0.3s 0.26s cubic-bezier(0.6, 0, 0.9, 0.5) both;
+}
+.sr-reveal__icon svg,
+.sr-cutin__icon svg { display: block; width: 100%; height: 100%; }
+.sr-reveal__name {
+  display: inline-block;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: hsl(var(--sr-rv-h), 75%, 22%);
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+  transform: skewX(-6deg);
+  animation: sr-rv-name 0.3s 0.2s cubic-bezier(0.6, 0, 0.9, 0.5) both;
+}
+/* the impact frame: two frames of white, then two of the picture inverted */
+.sr-reveal__flash,
+.sr-reveal__invert { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.sr-reveal__flash { animation: sr-rv-impact-1 0.32s linear both; }
+.sr-reveal__invert { mix-blend-mode: difference; animation: sr-rv-impact-2 0.32s linear both; }
+.sr-reveal { animation: sr-rv-shake 0.4s 0.05s linear both; }
+@keyframes sr-aura-turn { to { transform: rotate(360deg); } }
+@keyframes sr-rv-bars { from { transform: translateY(-50%) rotate(-4deg) scaleY(0); } }
+@keyframes sr-rv-band {
+  from { transform: translateY(-50%) rotate(-4deg) scale(1.7); opacity: 0; }
+  70% { transform: translateY(-50%) rotate(-4deg) scale(0.97); opacity: 1; }
+}
+@keyframes sr-rv-head { from { transform: scale(2.2) skewX(-8deg); opacity: 0; } }
+@keyframes sr-rv-strip { from { transform: translateX(-110%); } }
+@keyframes sr-rv-bloom { from { scale: 0; opacity: 0; } 60% { scale: 1.18; opacity: 1; } }
+@keyframes sr-rv-name { from { scale: 3; opacity: 0; } }
+@keyframes sr-rv-impact-1 { 0%, 15% { opacity: 0.95; } 16%, 100% { opacity: 0; } }
+@keyframes sr-rv-impact-2 { 0%, 15% { opacity: 0; } 16%, 36% { opacity: 1; } 37%, 100% { opacity: 0; } }
+@keyframes sr-rv-shake {
+  0% { transform: translate(14px, -10px); }
+  15% { transform: translate(-12px, 8px); }
+  30% { transform: translate(9px, 6px); }
+  45% { transform: translate(-6px, -5px); }
+  60% { transform: translate(4px, 3px); }
+  80% { transform: translate(-2px, 1px); }
+  100% { transform: none; }
+}
+
+/* ------------------------------------------------------------- the cut-in ---
+   One beat after the landing: a dark strip snaps open across the screen and the
+   category name, as big as fits (--sr-cut-size), whips in from the left with speed
+   streaks, drifts, and whips out to the right, over two beats (--sr-cut-ms). */
+.sr-cutin {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: var(--cv-sub);
+}
+.sr-cutin__strip {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: 50%;
+  height: calc(var(--sr-cut-size) * 1.5);
+  transform: translateY(-50%) rotate(-4deg);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 7px, hsla(var(--sr-rv-h), 90%, 60%, 0.12) 7px 9px),
+    linear-gradient(180deg, hsl(var(--sr-rv-h), 70%, 12%), #070505 30% 70%, hsl(var(--sr-rv-h), 70%, 12%));
+  border-block: 4px solid hsl(var(--sr-rv-h), 85%, 55%);
+  box-shadow: 0 0 40px hsla(var(--sr-rv-h), 90%, 50%, 0.6);
+  animation: sr-cut-strip var(--sr-cut-ms) linear both;
+}
+.sr-cutin__name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  margin-top: calc(var(--sr-cut-size) * -0.55);
+  text-align: center;
+  white-space: nowrap;
+  font-size: var(--sr-cut-size);
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: #fff;
+  -webkit-text-stroke: 2px hsl(var(--sr-rv-h), 90%, 55%);
+  /* the motion trail: fading copies behind it */
+  text-shadow:
+    -0.35em 0 0 hsla(var(--sr-rv-h), 90%, 60%, 0.35),
+    -0.8em 0 0 hsla(var(--sr-rv-h), 90%, 60%, 0.18),
+    -1.4em 0 0 hsla(var(--sr-rv-h), 90%, 60%, 0.08),
+    0 0 30px hsla(var(--sr-rv-h), 100%, 60%, 0.7);
+  animation: sr-cut-name var(--sr-cut-ms) both;
+}
+.sr-cutin__icon {
+  display: inline-block;
+  width: 0.82em;
+  height: 0.82em;
+  margin-right: 0.22em;
+  vertical-align: -0.06em;
+  color: #fff;
+  filter: drop-shadow(0 0 12px hsla(var(--sr-rv-h), 100%, 60%, 0.9));
+}
+@keyframes sr-cut-strip {
+  0% { transform: translateY(-50%) rotate(-4deg) scaleY(0); }
+  8%, 90% { transform: translateY(-50%) rotate(-4deg) scaleY(1); }
+  100% { transform: translateY(-50%) rotate(-4deg) scaleY(0); }
+}
+@keyframes sr-cut-name {
+  0% { transform: translateX(-130vw) rotate(-4deg) skewX(-35deg); animation-timing-function: cubic-bezier(0.1, 0.9, 0.2, 1); }
+  14% { transform: translateX(-5vw) rotate(-4deg) skewX(-12deg); animation-timing-function: linear; }
+  84% { transform: translateX(5vw) rotate(-4deg) skewX(-12deg); animation-timing-function: cubic-bezier(0.8, 0, 0.9, 0.1); }
+  100% { transform: translateX(130vw) rotate(-4deg) skewX(-35deg); }
+}
+/* tall screens: headline on top, the burst under it */
+@media (max-aspect-ratio: 4/5) {
+  .sr-reveal { --sr-band-h: 64vh; --sr-burst-d: min(68vw, 36vh); }
+  .sr-reveal__band { flex-direction: column; justify-content: center; gap: 3vh; padding: 0 calc(10% + 6vw); }
+  .sr-reveal__copy { max-width: none; text-align: center; }
+  .sr-reveal__strip { margin-left: 0; padding-left: 2.4em; }
+  .sr-reveal__burst { position: relative; right: auto; top: auto; margin: 0; }
+}
+.sr-reveal--still,
+.sr-reveal--still * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .sr-reveal, .sr-reveal * { animation: none !important; }
+}

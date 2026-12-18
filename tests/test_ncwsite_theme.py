@@ -46,6 +46,8 @@ def test_ncwsite_home_is_the_cave_entrance(cave_app):
         for path in (
             "css/ncwsite.css",
             "js/ncwsite.js",
+            "js/category-icons.js",
+            "js/speedrun-wheel.js",
             "vendor/gsap.min.js",
             "vendor/CustomEase.min.js",
             "vendor/CustomWiggle.min.js",
@@ -66,6 +68,7 @@ def test_ncwsite_home_is_the_cave_entrance(cave_app):
             "sfx/win-out.mp3",
             "sfx/win-cash-1.mp3",
             "sfx/first-blood.mp3",
+            "sfx/spin-music.mp3",
             "sfx/win-boom-1.mp3",
             "sfx/win-thunder-1.mp3",
             "sfx/win-fire.mp3",

@@ -15,6 +15,7 @@
   const reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   const liteQuery = window.matchMedia("(max-width: 767.98px), (pointer: coarse)");
   const assets = window.CAVE_ASSETS || "/themes/ncwsite/static/";
+  const SPIN_LEVEL = 0.3; // the speedrun wheel's music, under its sounds
   const gsap = () => window.gsap;
   const lite = () => liteQuery.matches;
 
@@ -207,6 +208,8 @@
           this.manifest = map || {};
           Object.keys(map || {}).forEach(name => {
             if (name === "victory" && custom.tracks.length && !this.useManifestVictory) return;
+            // 22 s of music: only fetched once a speedrun event is running (see bindSpeedrun).
+            if (name === "spin_music" && !this.wantSpinMusic) return;
             this.files[name] = true;
             [].concat(map[name]).forEach(file => this.fetchBuffer(name, assets + "sfx/" + file));
           });
@@ -603,14 +606,174 @@
     // speedrun:spin when a draw starts on screen, speedrun:tick each time an item passes the
     // pointer, and speedrun:landed when it stops. Late joiners only get landed with late=true,
     // so they hear nothing for a draw that already happened.
+    // The wheel (speedrun-wheel.js) also gets its music, spin_music, timed so the drop
+    // lands with the wheel; the ticks drop back under it and its own drop replaces the
+    // reveal chime.
     bindSpeedrun() {
-      window.addEventListener("speedrun:spin", () => this.play("spin_start"));
-      window.addEventListener("speedrun:tick", () => this.play("spin_tick"));
+      window.addEventListener("speedrun:state", e => {
+        if (!e.detail || !e.detail.enabled || this.wantSpinMusic) return;
+        this.wantSpinMusic = true;
+        this.loadSpinMusic();
+      });
+      window.addEventListener("speedrun:spin", e => {
+        if (e.detail && e.detail.picker === "wheel") this.spinMusic(e.detail);
+        this.spinStartSfx();
+      });
+      window.addEventListener("speedrun:tick", () => this.spinTickSfx());
       window.addEventListener("speedrun:landed", e => {
         if (e.detail && e.detail.late) return;
-        this.play("spin_land");
-        setTimeout(() => this.play("spin_reveal"), 110);
+        this.spinLandSfx();
       });
+      // The music fades out when the overlay closes (Close, Esc, or its own timer).
+      new MutationObserver(() => {
+        if (!doc.documentElement.classList.contains("sr-pick-open")) this.stopSpinMusic(1.2);
+      }).observe(doc.documentElement, { attributes: true, attributeFilter: ["class"] });
+    },
+
+    // The spin's sounds sit on top of a loud, bass-heavy track, so they are bright and
+    // layered, and the music ducks under the big ones.
+    spinStartSfx() {
+      if (!this.audible() || !this.ensure()) return;
+      this.duckSpin(0.45, 0.45);
+      this.play("spin_start", { vol: 1.8 });
+      if (this.ctx.state !== "running") return;
+      this.noise(0.55, { type: "bandpass", from: 400, to: 5200, q: 1.2, vol: 0.32 }); // a rising rush
+      this.tone(210, 0.12, { type: "square", vol: 0.05, to: 90 }); // the lever's clack
+      this.noise(0.03, { type: "highpass", from: 3000, to: 3000, q: 0.7, vol: 0.4 });
+    },
+
+    spinTickSfx() {
+      if (!this.audible() || !this.ensure()) return;
+      const now = this.ctx.currentTime;
+      if (now - (this.lastClick || 0) < 0.035) return;
+      this.lastClick = now;
+      this.play("spin_tick", { vol: 1.1 });
+      if (this.ctx.state !== "running") return;
+      // the flapper's click: a short bright snap well above the music's bass
+      this.noise(0.016, { type: "highpass", from: 4200, to: 4200, q: 0.7, vol: 0.42 });
+      this.tone(2300, 0.022, { type: "triangle", vol: 0.07, to: 1700 });
+    },
+
+    spinLandSfx() {
+      if (!this.audible() || !this.ensure()) return;
+      this.duckSpin(0.35, 0.5);
+      this.play("spin_land", { vol: 1.8 });
+      this.play("win_boom", { vol: 1.3 });
+      this.play("win_fire", { vol: 1.2 });
+      setTimeout(() => this.play("spin_reveal", { vol: 1.5 }), 120);
+      if (this.ctx.state !== "running") return;
+      this.tone(58, 0.8, { vol: 0.4, to: 30 }); // sub thump under the drop
+      this.noise(1.6, { type: "highpass", from: 6000, to: 2500, q: 0.5, vol: 0.16 }); // crash
+    },
+
+    // Dips the spin music to depth (0..1) for hold seconds, then lets it back up.
+    duckSpin(depth, hold) {
+      const s = this.spin;
+      if (!s || !this.ctx) return;
+      const g = s.gain.gain;
+      const t = this.ctx.currentTime;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(SPIN_LEVEL * depth, t + 0.02);
+      g.setTargetAtTime(SPIN_LEVEL, t + hold, 0.15);
+    },
+
+    loadSpinMusic() {
+      const map = this.manifest;
+      // No manifest yet: loadFiles() picks it up once it has one (wantSpinMusic is set).
+      if (!this.wantSpinMusic || !this.files || !map || !map.spin_music || this.files.spin_music) return;
+      this.files.spin_music = true;
+      [].concat(map.spin_music).forEach(file => this.fetchBuffer("spin_music", assets + "sfx/" + file));
+    },
+
+    // detail: the speedrun:spin event's. Plays the track so that its drop (MUSIC.drop in
+    // speedrun-wheel.js) falls exactly on the landing, on the server clock. A spin shorter
+    // than the build-up starts the track part-way in; a longer one repeats the last bars of
+    // the build-up (loopBars) as often as it takes. When it cannot start yet (track still
+    // loading, no click on the page yet, sound off) it keeps trying until the landing, so a
+    // page opened mid-spin, or sound turned on mid-spin, joins in time.
+    spinMusic(detail) {
+      this.stopSpinMusic(0.05);
+      clearTimeout(this.spinRetry);
+      const m = window.CAVE_SPIN_MUSIC;
+      const spin = detail.spin || {};
+      const startedAt = Number(detail.startedAt !== undefined ? detail.startedAt : spin.started_at);
+      const length = Number(detail.durationMs !== undefined ? detail.durationMs : spin.duration_ms);
+      if (!m || !Number.isFinite(startedAt) || !Number.isFinite(length)) return;
+      const toLand = () => (startedAt + length - (window.Speedrun && window.Speedrun.now ? window.Speedrun.now() : Date.now())) / 1000;
+      const attempt = () => {
+        if (!doc.documentElement.classList.contains("sr-pick-open") || !(toLand() > 0.15)) return;
+        if (this.startSpinMusic(m, toLand())) return;
+        this.spinRetry = setTimeout(attempt, 250);
+      };
+      attempt();
+    },
+
+    // One try; false when it cannot play yet.
+    startSpinMusic(m, toLand) {
+      if (!this.audible() || !this.ensure()) return false;
+      const ua = navigator.userActivation;
+      if (this.ctx.state !== "running" && ua && !ua.hasBeenActive) return false;
+      const list = this.buffers.spin_music;
+      if (!list || !list.length) {
+        this.loadSpinMusic();
+        return false;
+      }
+      const buffer = list[0];
+      const ctx = this.ctx;
+      // Audio is heard its output latency after it is scheduled: aim the drop that much
+      // earlier so it is heard as the wheel lands.
+      const latency = Math.min(0.3, (ctx.outputLatency || 0) + (ctx.baseLatency || 0));
+      const now = ctx.currentTime;
+      const dt = Math.max(0.02, toLand - latency);
+      const landAt = now + dt;
+      const loop = (240 / m.bpm) * (m.loopBars || 2);
+      let offset = m.drop - dt;
+      if (offset < 0) offset += Math.ceil(-offset / loop) * loop; // lands on a loop boundary
+      const gain = ctx.createGain();
+      // a short fade-in: the track usually starts mid-bar
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(SPIN_LEVEL, now + 0.04);
+      gain.connect(this.master);
+      // for the wheel's spectrum ring (speedrun-wheel.js); not connected onwards
+      const an = ctx.createAnalyser();
+      an.fftSize = 512;
+      an.smoothingTimeConstant = 0.7;
+      an.minDecibels = -85;
+      an.maxDecibels = -22;
+      gain.connect(an);
+      // a: the build-up, its last bars looping, cut at the landing; b: from the drop on.
+      const a = ctx.createBufferSource();
+      a.buffer = buffer;
+      a.loop = true;
+      a.loopStart = Math.max(0, m.drop - loop);
+      a.loopEnd = m.drop;
+      a.connect(gain);
+      a.start(now, offset);
+      a.stop(landAt);
+      const b = ctx.createBufferSource();
+      b.buffer = buffer;
+      b.connect(gain);
+      b.start(landAt, m.drop);
+      const mine = { a, b, gain, an };
+      b.onended = () => { if (this.spin === mine) this.spin = null; };
+      this.spin = mine;
+      return true;
+    },
+
+    // The playing spin music's AnalyserNode, or null.
+    spinAnalyser() {
+      return this.spin ? this.spin.an : null;
+    },
+
+    stopSpinMusic(fade) {
+      clearTimeout(this.spinRetry);
+      const s = this.spin;
+      if (!s) return;
+      this.spin = null;
+      const t = this.ctx.currentTime;
+      s.gain.gain.setTargetAtTime(0, t, Math.max(0.01, fade / 3));
+      [s.a, s.b].forEach(src => { try { src.stop(t + fade); } catch (e) { /* already stopped */ } });
     },
 
     // UI events that don't belong to a specific effect.

@@ -1,7 +1,7 @@
 Sound effects in this folder
 ============================
 
-With one exception (see the end of this file), all files here are edited versions
+With two exceptions (see the end of this file), all files here are edited versions
 of public-domain recordings released under Creative Commons Zero (CC0 1.0):
 https://creativecommons.org/publicdomain/zero/1.0/
 
@@ -44,7 +44,8 @@ No attribution is required. The authors ask for an optional credit, given here:
 
 See README.md for which source each file comes from.
 
-Exception: first-blood.mp3 (the "first blood" announcer line on the scoreboard) was
-supplied by the event organisers. Its source and licence are not recorded here, so
-it is NOT covered by the CC0 statement above. Replace it with your own recording
-before reusing this theme elsewhere.
+Exceptions: first-blood.mp3 (the "first blood" announcer line on the scoreboard)
+and spin-music.mp3 (the speedrun wheel's music) were supplied by the event
+organisers. Their source and licence are not recorded here, so they are NOT covered
+by the CC0 statement above. Replace them with your own before reusing this theme
+elsewhere.

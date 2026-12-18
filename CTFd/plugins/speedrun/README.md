@@ -48,7 +48,8 @@ everything at all times.
      overrides. The rest after a wave uses that wave category's rest override.
    * excluded categories
    * hint marks
-   * draw animation length (`spin_duration_ms`)
+   * draw animation length (`spin_duration_ms`; a theme's picker can stretch
+     it, ncwsite's wheel never spins shorter than 13.38 s)
    * the fast-solve detector toggle
 4. Either **schedule** a start time `T`, or click **start now**. Start now
    begins the lead-in immediately, and wave 1 opens at `now + L`.
@@ -238,6 +239,7 @@ afterwards it is the registry, and `push` is an alias of `register`.
   name: "dice",                                   // what <meta name="speedrun-picker"> selects
   titles: { spinning: "Rolling for wave {n}", landed: "Wave {n}" }, // optional
   showsResult: true,          // optional: you draw the result, the shell's result line is hidden
+  minDurationMs: 0,           // optional: never spin shorter than this
   create: function (ctx) {
     var face = document.createElement("div");
     face.className = "my-dice";
@@ -271,7 +273,7 @@ afterwards it is the registry, and `push` is an alias of `register`.
 | `seed` | Integer derived from the spin (start time + category): identical on every client. |
 | `rand(seed)` | Seeded PRNG factory: `var r = ctx.rand(ctx.seed); r()` gives the same `[0, 1)` sequence everywhere. Never use `Math.random()`. |
 | `ease(p)` | The default deceleration curve (strong start, long slow-down). |
-| `durationMs` | Spin length. |
+| `durationMs` | Spin length: the admin's spin length, or the picker's `minDurationMs` when that is longer. |
 | `reducedMotion` | `prefers-reduced-motion: reduce` is on. |
 | `tick()` | Call when the picker passes an item; it fires the throttled `speedrun:tick` window event that themes use for sounds. |
 
@@ -296,6 +298,15 @@ It returns `{frame(p), land(), destroy()}`:
   error is logged and the default `shuffle` is used, so a broken theme picker
   never blocks the draw.
 
+* **`minDurationMs`** (optional, on the definition) is the shortest spin the
+  picker accepts; a shorter admin setting is stretched to it. ncwsite's wheel
+  asks for 13.38 s, so it always lands on the drop of its music. The stretched
+  length counts everywhere on the page, so the status bar does not name the
+  next category before the picker lands.
+
 Window events for sounds or effects: `speedrun:spin` and `speedrun:landed`
-(`detail.picker` is the picker's name) and `speedrun:tick`.
+(`detail.picker` is the picker's name; `detail.startedAt` is the server time
+the spin started, in ms, and `detail.durationMs` its length after
+`minDurationMs`) and `speedrun:tick`. To time something against the spin, use
+`window.Speedrun.now()`, the server clock.
 

@@ -187,6 +187,73 @@ default).
 - The miners are built from the sticker art by `tools/build_mine_sprites.py`
   (needs Pillow); gems, pickaxe and rock are inline SVG and CSS.
 
+## The wheel (speedrun)
+
+In a speedrun event the category of each wave is drawn on a prize wheel
+(`static/js/speedrun-wheel.js`, styles in `static/css/speedrun.css`), set to
+its own music (`static/sfx/spin-music.mp3`: 60 s, 130 BPM, drops at 7.126 s
+and 44.049 s, a 4-bar build-up before the second).
+
+- **Length**: the wheel never spins shorter than 13.38 s (13 s rounded up to
+  whole beats); a shorter *spin duration* on the Event admin page is stretched
+  to it (`minDurationMs`, see the plugin's README). It always lands on the
+  second drop: the music starts (44.049 s minus the spin length) into the
+  track, so the fast part of the spin gets the heavy part of the track and the
+  slow end gets the build-up. Spins up to 44 s play straight through; longer
+  ones repeat the last two bars of the build-up. Keep the rest between waves
+  (and the lead-in) longer than the spin plus about 7 s for the result.
+- **Motion**: it leaves at about 3,600 degrees a second, blurs and drops its
+  labels while it is a blur, and slows into a crawl.
+- **Landing**: always a hair inside the drawn category, right next to a peg:
+  either it just crept over the peg or it stopped just short of the next one.
+  Everything is derived from the spin's seed, so every screen shows the same.
+- **Wave**: a music-video style circular wave around the wheel: a glowing
+  closed curve in three layers, mirrored left and right, its bulges following
+  the music's spectrum (bass at the bottom) through a Web Audio
+  `AnalyserNode`, or the beat when the sound is off. Gold while the sections
+  are a blur, then the colour of the section under the pointer.
+- **On the beat**: the wheel thumps (a zoom and a drop) and every light
+  flashes on each beat: hardest on the bar lines and in the heavy part,
+  lighter at the start of the build-up and growing as the wheel creeps closer,
+  twice a beat in the last bar.
+- **The result**: on the drop a wall of fire in the winning section's colour
+  erupts from the bottom of the screen behind the wheel, its tallest tongues
+  reaching the top (a canvas particle fire:
+  soft additive sprites rising with turbulence) and sparks burst off the rim;
+  the fire pumps with the music until the overlay closes. There is no Close
+  button and no "Next: ... opens in" line: a click anywhere but the wheel (or
+  Escape) closes it. Late joiners get
+  it without the eruption; Simplified mode and reduced motion a still frame of
+  it and of the wave, and no beat effects.
+- **The reveal**: one beat after the landing a cut-in: a dark strip snaps
+  open and the category's icon and name, as big as fits, whip in from the left,
+  drift, and whip out to the right. Two beats later the title slam: a slanted
+  band in the winning colour hits between black bars with an impact frame (a
+  white flash, an inverted frame, a shake, a boom): a headline, a strip naming
+  the wave, and a glowing burst of light (soft bloom, uneven turning rays,
+  drifting specks, drawn on a canvas and pulsing on the beat) with the icon
+  and the name centred inside it. They are sized by script to the largest that
+  keeps every corner in the solid white, the name wrapping only between words,
+  and refit when the window changes. On tall screens the burst sits under the
+  headline. A late joiner gets the banner at once, without the cut-in.
+- **Closing**: there is no Close button and no "Next: ... opens in" line.
+  Once the cut-in and the banner have played, a click anywhere but the wheel
+  (or Escape) closes it; clicks and Escape before that are ignored.
+- **Category icons** (`static/js/category-icons.js`):
+  `window.CAVE_CATEGORY_ICON(name)` returns `{key, svg}`, matching names
+  loosely, so "Binary Exploitation", "binex" and "Pwn" share the pwn icon, as
+  do "Crypto"/"Cryptography", "OSINT"/"Recon", "Rev"/"Reverse Engineering",
+  "Web3"/"Blockchain"/"Smart Contracts" and so on: web, pwn, crypto, reverse,
+  forensics, osint, stego, blockchain, ai, mobile, hardware, network, cloud,
+  game, code (ppc), shell (boot2root, pentest, jails), misc, and a flag for
+  anything else. Line icons drawn for this theme, in `currentColor`.
+- **Sound** (with the theme's sound on): the swoosh, a tick per peg (quieter
+  under the music), the music, and the latch as it stops. The music is
+  scheduled on the server clock (allowing for the output latency), so a page
+  opened mid-spin, or sound turned on mid-spin, joins in time. It fades out
+  when the overlay closes and is only downloaded once a speedrun event is
+  running.
+
 ## Assets and licences
 
 - `static/img/scenes`: cave paintings, the explorer mascot (three poses), chests,
