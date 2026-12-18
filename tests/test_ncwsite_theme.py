@@ -69,6 +69,7 @@ def test_ncwsite_home_is_the_cave_entrance(cave_app):
             "sfx/win-cash-1.mp3",
             "sfx/first-blood.mp3",
             "sfx/spin-music.mp3",
+            "sfx/spin-music-6.mp3",
             "sfx/win-boom-1.mp3",
             "sfx/win-thunder-1.mp3",
             "sfx/win-fire.mp3",

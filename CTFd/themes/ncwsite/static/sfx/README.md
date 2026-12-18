@@ -51,7 +51,7 @@ the victory tracks measure about -16 LUFS integrated.
 | `spin_tick` | Each item/peg passing the pointer during the draw (throttled) | `knock-light.mp3` | reused, see `tab` |
 | `spin_land` | The draw stops on a category | `latch.mp3` | reused, see `toggle` |
 | `spin_reveal` | Chime right after it stops | `coins.mp3` | reused, see `stinger` |
-| `spin_music` | The speedrun wheel's music (60 s, 130 BPM, drops at 7.126 s and 44.049 s), started part-way in so its second drop lands with the wheel. Only fetched once a speedrun event is running | `spin-music.mp3` | Supplied by the event organisers, unchanged. **Not CC0**: source and licence not recorded, see `CREDITS.txt`. Not built by `build_sfx.py` |
+| `spin_music` | The speedrun wheel's music: a pool of six 60 s tracks, one picked per spin and started part-way in so its drop lands with the wheel (drops, tempos and gains in `TRACKS`, `js/speedrun-wheel.js`). Only fetched once a speedrun event is running | `spin-music.mp3`, `spin-music-2.mp3` … `spin-music-6.mp3` | Supplied by the event organisers, unchanged. **Not CC0**: source and licence not recorded, see `CREDITS.txt`. Not built by `build_sfx.py` |
 | `dig` | Each pickaxe hit on the scoreboard mine when a solve comes in (random pick, pitched up as the swings speed up) | `dig-1..5.mp3` | `impactMining_000..004` (Impact Sounds) |
 | `win_riser` | Tension rising under the last swings | none: synthesized, so it can be any length | |
 | `win_crack` | The rock splits open on the last hit | `win-crack.mp3` | `impactMining_003` and `impactMining_001` pitched down, `impactGlass_heavy_001`, `impactGlass_medium_002`, `impactSoft_heavy_002` (Impact Sounds) |

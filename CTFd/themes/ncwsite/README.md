@@ -191,16 +191,21 @@ default).
 
 In a speedrun event the category of each wave is drawn on a prize wheel
 (`static/js/speedrun-wheel.js`, styles in `static/css/speedrun.css`), set to
-its own music (`static/sfx/spin-music.mp3`: 60 s, 130 BPM, drops at 7.126 s
-and 44.049 s, a 4-bar build-up before the second).
+its own music: one of six 60 s tracks (`static/sfx/spin-music*.mp3`, listed
+under `spin_music` in the manifest), picked from the spin's start time so
+everyone in the room hears the same one. Each track's drop, tempo and beat
+grid were measured from the file and sit in `TRACKS` in the wheel's script,
+with a gain that evens out their loudness (to -6.7 LUFS). Only the picked
+track is decoded.
 
 - **Length**: the wheel never spins shorter than 13.38 s (13 s rounded up to
   whole beats); a shorter *spin duration* on the Event admin page is stretched
-  to it (`minDurationMs`, see the plugin's README). It always lands on the
-  second drop: the music starts (44.049 s minus the spin length) into the
-  track, so the fast part of the spin gets the heavy part of the track and the
-  slow end gets the build-up. Spins up to 44 s play straight through; longer
-  ones repeat the last two bars of the build-up. Keep the rest between waves
+  to it (`minDurationMs`, see the plugin's README). It always lands on its
+  track's drop: the music starts (drop minus the spin length) into the track,
+  and each track's drop is its earliest strong one after 13.4 s, so the music
+  starts near the beginning (0.6 to 12 s in). Spins shorter than the drop
+  (14 to 25.5 s, depending on the track) play straight through; longer ones
+  repeat the two bars before the drop. The wheel pulses on the picked track's beat. Keep the rest between waves
   (and the lead-in) longer than the spin plus about 7 s for the result.
 - **Motion**: it leaves at about 3,600 degrees a second, blurs and drops its
   labels while it is a blur, and slows into a crawl.

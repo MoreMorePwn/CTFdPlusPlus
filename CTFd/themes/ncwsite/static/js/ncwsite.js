@@ -208,8 +208,12 @@
           this.manifest = map || {};
           Object.keys(map || {}).forEach(name => {
             if (name === "victory" && custom.tracks.length && !this.useManifestVictory) return;
-            // 22 s of music: only fetched once a speedrun event is running (see bindSpeedrun).
-            if (name === "spin_music" && !this.wantSpinMusic) return;
+            // A pool of 60 s tracks: only fetched once a speedrun event is running (see
+            // bindSpeedrun), and decoded one at a time (loadSpinMusic, spinBuffer).
+            if (name === "spin_music") {
+              this.loadSpinMusic();
+              return;
+            }
             this.files[name] = true;
             [].concat(map[name]).forEach(file => this.fetchBuffer(name, assets + "sfx/" + file));
           });
@@ -674,20 +678,52 @@
       const t = this.ctx.currentTime;
       g.cancelScheduledValues(t);
       g.setValueAtTime(g.value, t);
-      g.linearRampToValueAtTime(SPIN_LEVEL * depth, t + 0.02);
-      g.setTargetAtTime(SPIN_LEVEL, t + hold, 0.15);
+      g.linearRampToValueAtTime(s.level * depth, t + 0.02);
+      g.setTargetAtTime(s.level, t + hold, 0.15);
     },
 
+    // The spin music pool: every track's file is fetched (about 1 MB each, cached by the
+    // browser) but kept compressed; only the one a spin plays is decoded (spinBuffer), since
+    // 60 s decoded is about 20 MB each.
     loadSpinMusic() {
       const map = this.manifest;
       // No manifest yet: loadFiles() picks it up once it has one (wantSpinMusic is set).
       if (!this.wantSpinMusic || !this.files || !map || !map.spin_music || this.files.spin_music) return;
       this.files.spin_music = true;
-      [].concat(map.spin_music).forEach(file => this.fetchBuffer("spin_music", assets + "sfx/" + file));
+      this.spinBytes = this.spinBytes || {};
+      [].concat(map.spin_music).forEach(file => {
+        fetch(assets + "sfx/" + file, { credentials: "same-origin" })
+          .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+          .then(bytes => { this.spinBytes[file] = bytes; })
+          .catch(() => {});
+      });
     },
 
-    // detail: the speedrun:spin event's. Plays the track so that its drop (MUSIC.drop in
-    // speedrun-wheel.js) falls exactly on the landing, on the server clock. A spin shorter
+    // The decoded track for file, or null while it is still loading or decoding (it
+    // starts decoding it, dropping the previous one).
+    spinBuffer(file) {
+      const have = this.spinDecoded;
+      if (have && have.file === file) return have.buffer;
+      const bytes = this.spinBytes && this.spinBytes[file];
+      if (!bytes) {
+        this.loadSpinMusic();
+        return null;
+      }
+      if (this.spinDecoding === file) return null;
+      this.spinDecoding = file;
+      // decodeAudioData takes the buffer over, so it gets a copy
+      this.decoder().decodeAudioData(bytes.slice(0))
+        .then(buffer => { this.spinDecoded = { file, buffer }; })
+        .catch(() => {})
+        .then(() => {
+          if (this.spinDecoding === file) this.spinDecoding = null;
+          if (this.spinWaiting) this.spinWaiting(); // a spin waiting for it starts now
+        });
+      return null;
+    },
+
+    // detail: the speedrun:spin event's. Plays this spin's track (CAVE_SPIN_MUSIC.pick in
+    // speedrun-wheel.js, the same on every client) so that its drop falls exactly on the landing, on the server clock. A spin shorter
     // than the build-up starts the track part-way in; a longer one repeats the last bars of
     // the build-up (loopBars) as often as it takes. When it cannot start yet (track still
     // loading, no click on the page yet, sound off) it keeps trying until the landing, so a
@@ -695,15 +731,19 @@
     spinMusic(detail) {
       this.stopSpinMusic(0.05);
       clearTimeout(this.spinRetry);
-      const m = window.CAVE_SPIN_MUSIC;
+      const pool = window.CAVE_SPIN_MUSIC;
       const spin = detail.spin || {};
       const startedAt = Number(detail.startedAt !== undefined ? detail.startedAt : spin.started_at);
       const length = Number(detail.durationMs !== undefined ? detail.durationMs : spin.duration_ms);
-      if (!m || !Number.isFinite(startedAt) || !Number.isFinite(length)) return;
+      if (!pool || !pool.pick || !Number.isFinite(startedAt) || !Number.isFinite(length)) return;
+      const m = pool.pick(startedAt); // the same track the wheel keeps the beat of
       const toLand = () => (startedAt + length - (window.Speedrun && window.Speedrun.now ? window.Speedrun.now() : Date.now())) / 1000;
       const attempt = () => {
         if (!doc.documentElement.classList.contains("sr-pick-open") || !(toLand() > 0.15)) return;
+        clearTimeout(this.spinRetry);
+        this.spinWaiting = null;
         if (this.startSpinMusic(m, toLand())) return;
+        this.spinWaiting = attempt;
         this.spinRetry = setTimeout(attempt, 250);
       };
       attempt();
@@ -714,12 +754,8 @@
       if (!this.audible() || !this.ensure()) return false;
       const ua = navigator.userActivation;
       if (this.ctx.state !== "running" && ua && !ua.hasBeenActive) return false;
-      const list = this.buffers.spin_music;
-      if (!list || !list.length) {
-        this.loadSpinMusic();
-        return false;
-      }
-      const buffer = list[0];
+      const buffer = this.spinBuffer(m.file);
+      if (!buffer) return false;
       const ctx = this.ctx;
       // Audio is heard its output latency after it is scheduled: aim the drop that much
       // earlier so it is heard as the wheel lands.
@@ -730,10 +766,11 @@
       const loop = (240 / m.bpm) * (m.loopBars || 2);
       let offset = m.drop - dt;
       if (offset < 0) offset += Math.ceil(-offset / loop) * loop; // lands on a loop boundary
+      const level = SPIN_LEVEL * (m.gain || 1); // the tracks' loudness evened out
       const gain = ctx.createGain();
       // a short fade-in: the track usually starts mid-bar
       gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(SPIN_LEVEL, now + 0.04);
+      gain.gain.linearRampToValueAtTime(level, now + 0.04);
       gain.connect(this.master);
       // for the wheel's spectrum ring (speedrun-wheel.js); not connected onwards
       const an = ctx.createAnalyser();
@@ -755,7 +792,7 @@
       b.buffer = buffer;
       b.connect(gain);
       b.start(landAt, m.drop);
-      const mine = { a, b, gain, an };
+      const mine = { a, b, gain, an, level };
       b.onended = () => { if (this.spin === mine) this.spin = null; };
       this.spin = mine;
       return true;
@@ -768,6 +805,7 @@
 
     stopSpinMusic(fade) {
       clearTimeout(this.spinRetry);
+      this.spinWaiting = null;
       const s = this.spin;
       if (!s) return;
       this.spin = null;

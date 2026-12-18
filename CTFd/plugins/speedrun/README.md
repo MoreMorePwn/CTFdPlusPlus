@@ -271,6 +271,7 @@ afterwards it is the registry, and `push` is an alias of `register`.
 | `candidates` | Category names in the server's order (strings). |
 | `resultIndex`, `result` | Index and name of the drawn category. |
 | `seed` | Integer derived from the spin (start time + category): identical on every client. |
+| `startedAt` | Server time the spin started, in ms (the same as the events' `detail.startedAt`). |
 | `rand(seed)` | Seeded PRNG factory: `var r = ctx.rand(ctx.seed); r()` gives the same `[0, 1)` sequence everywhere. Never use `Math.random()`. |
 | `ease(p)` | The default deceleration curve (strong start, long slow-down). |
 | `durationMs` | Spin length: the admin's spin length, or the picker's `minDurationMs` when that is longer. |

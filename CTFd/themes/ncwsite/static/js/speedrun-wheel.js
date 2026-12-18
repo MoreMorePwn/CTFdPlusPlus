@@ -7,8 +7,8 @@
  * frame(p) is a pure function of the spin progress p (0..1), so every client draws the
  * same angle at the same server time; the landing angle comes from ctx.seed.
  *
- * The spin is set to its music (static/sfx/spin-music.mp3, played by ncwsite.js): it
- * lasts at least SPIN_MIN seconds and lands exactly on the track's second drop. Around
+ * The spin is set to its music (one of the static/sfx/spin-music*.mp3 tracks, picked per
+ * spin, played by ncwsite.js): it lasts at least 13.38 s and lands exactly on the track's drop. Around
  * the wheel a music-video style circular wave (a closed glowing curve in three layers,
  * mirrored left and right, shaped by the music's spectrum through an AnalyserNode, or by
  * the beat clock when the sound is off) in gold, then in the colour under the pointer. The wheel and its lights hit on every
@@ -29,18 +29,39 @@
   var NS = "http://www.w3.org/2000/svg";
   var SEGMENTS = 8; // --sr-seg-1 .. --sr-seg-8
 
-  // The music (60 s, 130 BPM): an intro, a drop at 7.126 s, the heavy part, a 4-bar
-  // build-up from 36.66 s and a second drop at 44.049 s, exactly 80 beats after the
-  // first. The wheel lands on the second drop: ncwsite.js starts the track (44.049 - spin
-  // length) in, so any spin up to 44 s plays straight through. Longer ones repeat the
-  // last loopBars of the build-up. buildBeats: length of the build-up before the drop.
-  var MUSIC = { drop: 44.049, bpm: 130, loopBars: 2, buildBeats: 16 };
-  window.CAVE_SPIN_MUSIC = MUSIC;
-  var BEAT = 60 / MUSIC.bpm;
-  // Shortest spin: at least SPIN_MIN seconds, rounded up to whole beats so the music
-  // starts on a beat (13 s -> 29 beats, 13.38 s).
-  var SPIN_MIN = 13;
-  var MIN_MS = Math.round(Math.ceil(SPIN_MIN / BEAT) * BEAT * 1000);
+  // The music: a pool of tracks (static/sfx, listed under spin_music in the manifest),
+  // one per spin, picked from the spin's start time so everyone in the room hears the
+  // same one. The wheel lands on each track's drop: ncwsite.js starts it (drop - spin
+  // length) in, so any spin shorter than the drop plays straight through; longer ones
+  // repeat the loopBars before it. bpm and grid (the time of one beat, to phase the
+  // pulses) drive the wheel's beat; buildBeats is how long it creeps in before the drop.
+  // Measured from the files (onsets, bass envelope, a fitted beat grid); gain evens out
+  // their loudness (EBU R128, to the first track's -6.7 LUFS).
+  var TRACKS = [
+    // drop: the earliest strong drop after 13.4 s (the shortest spin), so the music starts
+    // near the beginning (the "starts at" in each note is for the 13.38 s spin).
+    { file: "spin-music.mp3", gain: 1.0, drop: 22.355, bpm: 130, grid: 22.355 }, // bass back after a 1 s break; starts 9.0 s in
+    { file: "spin-music-2.mp3", gain: 2.72, drop: 15.522, bpm: 155, grid: 15.522 }, // bass back after a 1 s gap; 2.1 s in
+    { file: "spin-music-3.mp3", gain: 0.95, drop: 17.174, bpm: 126.01, grid: 17.174 }, // silence, then the full drop; 3.8 s in
+    { file: "spin-music-4.mp3", gain: 0.9, drop: 18.36, bpm: 134.657, grid: 18.36 }, // the steady part after a cut; 5.0 s in
+    { file: "spin-music-5.mp3", gain: 1.66, drop: 25.535, bpm: 110.67, grid: 25.535 }, // bass back, +26 dB; 12.2 s in
+    { file: "spin-music-6.mp3", gain: 1.78, drop: 14.023, bpm: 102.262, grid: 14.023 }, // the big hit after silence; 0.6 s in
+  ];
+  TRACKS.forEach(function (tr) {
+    tr.loopBars = 2;
+    tr.buildBeats = 16;
+  });
+  // A well-mixed integer hash of the start time, so consecutive spins land anywhere.
+  function pickTrack(startedAt) {
+    var h = Math.floor(Number(startedAt) || 0) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+    h ^= h >>> 16;
+    return TRACKS[(h >>> 0) % TRACKS.length];
+  }
+  window.CAVE_SPIN_MUSIC = { tracks: TRACKS, pick: pickTrack };
+  // Shortest spin, the same for every track: 13.38 s (29 beats at 130 BPM, as before).
+  var MIN_MS = 13385;
   // The wheel leaves at about V0 degrees a second and slows down along 1 - (1 - p)^POWER.
   var POWER = 3.2;
   var V0 = 3600;
@@ -98,6 +119,12 @@
   var uid = 0;
 
   function create(ctx) {
+    // This spin's track, and its beat: OFF puts the pulses on the track's beat grid when
+    // its drop sits between two beats (0 when the drop is on a beat).
+    var MUSIC = pickTrack(ctx.startedAt);
+    var BEAT = 60 / MUSIC.bpm;
+    var OFF = (((MUSIC.grid - MUSIC.drop) % BEAT) + BEAT) % BEAT;
+    if (OFF > BEAT / 2) OFF -= BEAT;
     var candidates = ctx.candidates;
     var n = candidates.length;
     var seg = 360 / n;
@@ -325,6 +352,7 @@
     // on every beat; the wheel kicks a little on each and creeps closer over the last two bars.
     // t: seconds from the landing (the drop, on a bar line), so beat b = 0 is the drop.
     function beat(t) {
+      t -= OFF;
       var b = Math.floor(t / BEAT + 1e-6);
       if (b !== lastBeat) {
         lastBeat = b;
@@ -920,7 +948,7 @@
       lastT = now;
       if (landedAt) {
         // after the landing (beat 0, a bar line) the beat clock runs on from there
-        var x = (now - landedAt) / 1000 / BEAT;
+        var x = ((now - landedAt) / 1000 - OFF) / BEAT;
         var b = Math.floor(x);
         kickNow = Math.exp(-(x - b) * 4.5) * (b % 4 === 0 ? 1.3 : 1);
       }
@@ -1052,7 +1080,7 @@
   (window.SpeedrunPickers = window.SpeedrunPickers || []).push({
     name: "wheel",
     titles: { spinning: "Spinning for wave {n}", landed: "The wheel picked" },
-    minDurationMs: MIN_MS, // at least 13 s (14.41), ending on the drop
+    minDurationMs: MIN_MS, // at least 13.38 s, ending on the drop
     create: create,
   });
 })();

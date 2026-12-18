@@ -772,7 +772,7 @@
    *
    * and choose one with <meta name="speedrun-picker" content="dice"> (or
    * window.SpeedrunConfig = {picker: "dice"}). Unknown or missing: "shuffle".
-   * ctx: el, candidates, resultIndex, result, seed, rand(seed) -> () => [0,1),
+   * ctx: el, candidates, resultIndex, result, seed, startedAt, rand(seed) -> () => [0,1),
    *      ease(p), reducedMotion, durationMs, tick().
    * frame(p) must be a pure function of p (0..1): all clients render the same thing at the
    * same server time and late joiners jump in mid-spin. See README.md, "Theming the picker".
@@ -1076,6 +1076,7 @@
       resultIndex: candidates.indexOf(String(spin.category)),
       result: String(spin.category),
       seed: hashStr(start + ":" + spin.category),
+      startedAt: start,
       rand: seededRandom,
       ease: easeOut,
       reducedMotion: reducedMotion,
