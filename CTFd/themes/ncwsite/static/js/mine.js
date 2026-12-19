@@ -938,13 +938,19 @@
     m.rows.forEach(row => seen.set(row.id, new Set(row.items.map(it => it.key))));
   }
 
-  // New gems on lanes that are already on screen, oldest first.
+  // New gems on the shaft lanes, oldest first. An account that was not in the last poll
+  // at all (a team's very first solve: until then it is not on the scoreboard) counts
+  // only what is newer than everything in that poll, so an account an admin unhides
+  // does not replay its old finds.
   function diff(next) {
     const events = [];
+    let since = -Infinity;
+    if (model) model.rows.forEach(r => r.items.forEach(it => { if (it.t > since) since = it.t; }));
     next.shown.forEach(row => {
       const known = seen.get(row.id);
-      if (!known || !lanes.has(row.id)) return;
-      row.items.forEach(item => { if (!known.has(item.key)) events.push({ id: row.id, name: row.name, item }); });
+      row.items.forEach(item => {
+        if (known ? !known.has(item.key) : item.t > since) events.push({ id: row.id, name: row.name, item });
+      });
     });
     return events.sort((a, b) => a.item.t - b.item.t);
   }
@@ -967,7 +973,23 @@
         await wait(900);
       }
       const index = new Map(next.shown.map((row, i) => [row.id, i]));
-      const prevIndex = new Map((model ? model.shown : []).map((row, i) => [row.id, i]));
+      let prevIndex = new Map((model ? model.shown : []).map((row, i) => [row.id, i]));
+      // A find by an account with no shaft yet (its first solve, or it climbed onto the
+      // lanes): open the lanes in their new order first, every lane as it stood before
+      // these finds (a new team's shaft empty), so the pickaxe has somewhere to swing.
+      if (events.some(ev => !lanes.has(ev.id))) {
+        const found = new Set(events.map(ev => ev.id + "|" + ev.item.key));
+        const before = new Map((model ? model.shown : []).map(row => [row.id, row]));
+        const shown = next.shown.map(row => {
+          if (before.has(row.id)) return before.get(row.id);
+          const items = row.items.filter(it => !found.has(row.id + "|" + it.key));
+          const gained = row.items.reduce((sum, it) => sum + (found.has(row.id + "|" + it.key) ? it.value : 0), 0);
+          return Object.assign({}, row, { items, score: Math.max(0, row.score - gained) });
+        });
+        paint(Object.assign({}, next, { shown }));
+        prevIndex = index;
+        await wait(700); // the new shaft opens and the others slide over
+      }
       // One find at a time, oldest first. In a backlog first bloods are kept, then the newest finds.
       const keep = new Set(events.filter(ev => ev.item.blood).slice(-MAX_SHOWS));
       for (let i = events.length - 1; i >= 0 && keep.size < MAX_SHOWS; i--) keep.add(events[i]);
