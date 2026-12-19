@@ -285,6 +285,43 @@ def test_hint_never_released_after_first_solve():
     destroy_ctfd(app)
 
 
+def test_hints_released_counts_what_the_gate_lets_through():
+    """state.hints_released: the wave's released hints, so the client can announce a
+    hint drop. A mark that releases nothing (challenge solved first) adds nothing;
+    outside a running wave it is None."""
+    app = make_app(
+        lead_in_seconds=0, wave_seconds=100, rest_seconds=50, hint_marks=[10, 20]
+    )
+    with app.app_context(), clock() as frozen:
+        x, y = gen_category(db, "A", n=2)
+        gen_hint(db, challenge_id=x)
+        gen_hint(db, challenge_id=x)
+        gen_hint(db, challenge_id=y)
+        gen_hint(db, challenge_id=y)
+        gen_category(db, "B", n=1)
+        register_user(app)
+        solver_id = Users.query.filter_by(name="user").first().id
+        user = login_as_user(app)
+        assert state(user)["hints_released"] is None  # idle
+        assert state(user)["latest_hint"] is None
+        engine.run_action("force", {"category": "A"})
+        engine.run_action("start")
+
+        move(frozen, 5)
+        s = state(user)
+        assert (s["hints_released"], s["latest_hint"]) == (0, None)
+        move(frozen, 10)
+        s = state(user)
+        assert (s["hints_released"], s["latest_hint"]) == (2, 1)  # hint 1 of x and y
+        gen_solve(db, user_id=solver_id, challenge_id=y)  # y solved before mark 2
+        move(frozen, 20)
+        s = state(user)
+        assert (s["hints_released"], s["latest_hint"]) == (3, 2)  # only x's hint 2
+        engine.run_action("pause")
+        assert state(user)["hints_released"] is None
+    destroy_ctfd(app)
+
+
 def test_banned_team_solve_does_not_block_hints_in_teams_mode():
     app = make_app(user_mode="teams", lead_in_seconds=0, hint_marks=[10])
     with app.app_context(), clock() as frozen:

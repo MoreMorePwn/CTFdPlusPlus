@@ -44,8 +44,9 @@ No attribution is required. The authors ask for an optional credit, given here:
 
 See README.md for which source each file comes from.
 
-Exceptions: first-blood.mp3 (the "first blood" announcer line on the scoreboard)
-and spin-music.mp3 to spin-music-6.mp3 (the speedrun wheel's music) were supplied by the event
+Exceptions: first-blood.mp3 (the "first blood" announcer line on the scoreboard),
+hint.mp3 (the speedrun "hint unlocked" sound) and spin-music.mp3 to spin-music-6.mp3
+(the speedrun wheel's music) were supplied by the event
 organisers. Their source and licence are not recorded here, so they are NOT covered
 by the CC0 statement above. Replace them with your own before reusing this theme
 elsewhere.

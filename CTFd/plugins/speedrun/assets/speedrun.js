@@ -11,6 +11,10 @@
  *   speedrun:spin    detail = {spin, state, picker, startedAt, durationMs}        a picker overlay opened
  *   speedrun:tick    detail = {spin}                                              the picker passed an item (sound hook)
  *   speedrun:landed  detail = {spin, state, late, picker, startedAt, durationMs}  the picker stopped on the result
+ *   speedrun:hint    detail = {state, previous, label, from, to, count, category}  hints just unlocked
+ *                    in the open wave: label "Hint 2 unlocked" (strings hintOne/hintRange/hintNew), from/to
+ *                    the hint numbers (null if unknown), count how many. Only while the page is open,
+ *                    never for hints out before it loaded.
  *   (startedAt: server ms the spin started; durationMs: its length here, see minDurationMs)
  * window.Speedrun exposes {state, now(), refresh(), strings}; window.SpeedrunPickers is the
  * picker registry (see the "pickers" section and README.md, "Theming the picker").
@@ -42,6 +46,9 @@
     rest: "Rest",
     next: "next",
     nextHint: "Next hint",
+    hintOne: "Hint {n} unlocked",
+    hintRange: "Hints {from}–{to} unlocked",
+    hintNew: "New hint unlocked",
     paused: "Paused",
     over: "Event over",
     scoreboard: "See the scoreboard",
@@ -349,9 +356,41 @@
     if (changed) {
       announce(st);
       emit("speedrun:phase", { state: st, previous: previous });
+    } else if (hintDropped(previous, st)) {
+      // The numbers that came out: above the previous highest, up to the new highest. A
+      // release that did not raise the highest (say a challenge made visible mid-wave)
+      // has no single number.
+      var before = typeof previous.latest_hint === "number" ? previous.latest_hint : 0;
+      var to = typeof st.latest_hint === "number" && st.latest_hint > before ? st.latest_hint : null;
+      var from = to === null ? null : before + 1;
+      var label =
+        to === null ? S.hintNew : from === to ? sub(S.hintOne, { n: to }) : sub(S.hintRange, { from: from, to: to });
+      if (live) live.textContent = label + (st.wave.category ? " — " + st.wave.category : "");
+      emit("speedrun:hint", {
+        state: st,
+        previous: previous,
+        label: label,
+        from: from,
+        to: to,
+        count: st.hints_released - previous.hints_released,
+        category: st.wave.category,
+      });
     }
 
     checkBoard(st);
+  }
+
+  // hints_released (the server's count for the open wave) went up within the same running
+  // wave: a hint mark has just passed and released something.
+  function hintDropped(previous, st) {
+    return (
+      !!previous &&
+      st.phase === "wave" &&
+      st.status === "running" &&
+      typeof previous.hints_released === "number" &&
+      typeof st.hints_released === "number" &&
+      st.hints_released > previous.hints_released
+    );
   }
 
   function teardown() {

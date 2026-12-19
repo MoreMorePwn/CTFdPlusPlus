@@ -308,6 +308,16 @@ It returns `{frame(p), land(), destroy()}`:
 Window events for sounds or effects: `speedrun:spin` and `speedrun:landed`
 (`detail.picker` is the picker's name; `detail.startedAt` is the server time
 the spin started, in ms, and `detail.durationMs` its length after
-`minDurationMs`) and `speedrun:tick`. To time something against the spin, use
+`minDurationMs`) and `speedrun:tick`. `speedrun:hint` fires when a hint mark
+has just released hints in the open wave: `detail.label` is "Hint 2 unlocked"
+(or "Hints 3–4 unlocked" when the last mark releases several, "New hint
+unlocked" when there is no single number; strings `hintOne`, `hintRange`,
+`hintNew`), `detail.from`/`detail.to` the hint numbers (1-based, null when
+unknown), `detail.count` how many hints came out and `detail.category` the
+wave's category. It comes from two state fields: `hints_released`, how many of
+the wave's hints are out (null outside a running wave), and `latest_hint`, the
+highest hint number among them. A mark that released nothing (every challenge
+already solved) stays quiet, and hints out before the page loaded never fire
+it. Screen readers hear the label and the category. To time something against the spin, use
 `window.Speedrun.now()`, the server clock.
 

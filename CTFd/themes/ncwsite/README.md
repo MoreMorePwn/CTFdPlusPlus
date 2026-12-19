@@ -252,6 +252,17 @@ track is decoded.
 - **Closing**: there is no Close button and no "Next: ... opens in" line.
   Once the cut-in and the banner have played, a click anywhere but the wheel
   (or Escape) closes it; clicks and Escape before that are ignored.
+- **Hint unlocked**: when a hint mark releases new hints during a wave
+  (`speedrun:hint`), wherever the player is on the site: the sound
+  (`static/sfx/hint.mp3`, `hint` in the manifest) and the cut-in's thin cousin,
+  a gold strip about a quarter of its height that snaps open mid-screen while
+  "Hint 2 unlocked" (the hint's number) with a bulb and the category whips
+  in from the left, drifts and whips out, a glint running along the strip,
+  over 3 s. Clicks go through it and it sits above dialogs. A hidden tab gets
+  the sound only; Simplified mode and reduced motion a still strip. It does
+  not fire for hints released before the page loaded, nor at a mark where
+  every challenge was already solved. An open challenge dialog shows the new
+  hint once it is reopened.
 - **Category icons** (`static/js/category-icons.js`):
   `window.CAVE_CATEGORY_ICON(name)` returns `{key, svg}`, matching names
   loosely, so "Binary Exploitation", "binex" and "Pwn" share the pwn icon, as

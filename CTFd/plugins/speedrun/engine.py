@@ -471,6 +471,43 @@ def hint_released(snap, hint):
     return first is None or first >= at
 
 
+def released_hints(snap):
+    """``(challenge_id, n)`` for every hint of the open wave's challenges that is
+    released right now, by the same rule as the hint gate (``n``: the hint's 1-based
+    number within its challenge); None outside a running wave. The same for every
+    player, so clients compare it between updates to announce a hint the moment it
+    unlocks (and stay quiet at a mark that released nothing, e.g. all solved)."""
+    if snap.phase != "wave" or snap.status != "running":
+        return None
+    rows = (
+        db.session.query(Hints.id, Hints.challenge_id)
+        .join(Challenges, Challenges.id == Hints.challenge_id)
+        .filter(
+            Challenges.category == snap.current_category,
+            Challenges.state == "visible",
+            or_(
+                Challenges.scheduled_at.is_(None),
+                Challenges.scheduled_at <= snap.now,
+            ),
+            Challenges.module_id.is_(None),
+        )
+        .order_by(Hints.challenge_id.asc(), Hints.id.asc())
+        .all()
+    )
+    # every hint of these challenges is in rows, in order: no _hint_ids query needed
+    ids = {}
+    for hint_id, challenge_id in rows:
+        ids.setdefault(challenge_id, []).append(hint_id)
+    for challenge_id, hint_ids in ids.items():
+        snap._hint_ids.setdefault(challenge_id, hint_ids)
+    return [
+        (challenge_id, n)
+        for challenge_id, hint_ids in ids.items()
+        for n, hint_id in enumerate(hint_ids, 1)
+        if hint_released(snap, SimpleNamespace(id=hint_id, challenge_id=challenge_id))
+    ]
+
+
 def next_hint_at(snap):
     if snap.phase != "wave" or snap.status != "running":
         return None
@@ -529,6 +566,7 @@ def serialize(snap, admin=False):
             "candidates": list(snap.spin_candidates),
         }
 
+    released = released_hints(snap)
     data = {
         "enabled": speedrun_enabled(),
         "server_now": to_ms(utcnow()),
@@ -548,6 +586,9 @@ def serialize(snap, admin=False):
         "played": list(played),
         "spin": spin,
         "next_hint_at": to_ms(next_hint_at(snap)),
+        # how many of the wave's hints are out, and the highest hint number among them
+        "hints_released": None if released is None else len(released),
+        "latest_hint": max((n for _, n in released or ()), default=None),
         "solve_bonuses": list(settings["solve_bonuses"]),
         "version": snap.version,
     }

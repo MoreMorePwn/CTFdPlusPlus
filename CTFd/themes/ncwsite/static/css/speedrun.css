@@ -438,3 +438,111 @@ body.cv .sr-empty:not(.sr-empty--paused):not(.sr-empty--ended) .sr-empty__glyph 
 @media (prefers-reduced-motion: reduce) {
   .sr-reveal, .sr-reveal * { animation: none !important; }
 }
+
+/* --------------------------------------------------------- hint unlocked ---
+   speedrun:hint (js/ncwsite.js): the category cut-in's thin cousin. A gold strip snaps
+   open across the screen (about a quarter of the cut-in's height), "Hint unlocked" whips
+   in from the left, drifts, and whips out to the right over --cv-hint-ms, and a glint
+   runs along the strip. Clicks go through; above dialogs, under the wheel and win screens. */
+.cv-hint {
+  --cv-hint-h: 46;
+  position: fixed;
+  inset: 0;
+  z-index: 1800;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: var(--cv-sub);
+}
+.cv-hint__strip {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: 50%;
+  height: calc(var(--cv-hint-size) * 1.45);
+  overflow: hidden;
+  transform: translateY(-50%) rotate(-4deg);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 5px, hsla(var(--cv-hint-h), 95%, 60%, 0.1) 5px 6px),
+    linear-gradient(180deg, hsl(var(--cv-hint-h), 70%, 11%), #090705 28% 72%, hsl(var(--cv-hint-h), 70%, 11%));
+  border-block: 2px solid hsl(var(--cv-hint-h), 95%, 58%);
+  box-shadow: 0 0 26px hsla(var(--cv-hint-h), 95%, 55%, 0.5);
+  animation: cv-hint-strip var(--cv-hint-ms) linear both;
+}
+.cv-hint__strip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 18%;
+  background: linear-gradient(90deg, transparent, hsla(var(--cv-hint-h), 100%, 85%, 0.35), transparent);
+  transform: translateX(-100%) skewX(-30deg);
+  animation: cv-hint-glint var(--cv-hint-ms) ease-in-out both;
+}
+.cv-hint__text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  margin-top: calc(var(--cv-hint-size) * -0.55);
+  text-align: center;
+  white-space: nowrap;
+  font-size: var(--cv-hint-size);
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: #fff;
+  -webkit-text-stroke: 1px hsl(var(--cv-hint-h), 95%, 58%);
+  /* the motion trail: fading copies behind it */
+  text-shadow:
+    -0.35em 0 0 hsla(var(--cv-hint-h), 95%, 60%, 0.32),
+    -0.8em 0 0 hsla(var(--cv-hint-h), 95%, 60%, 0.16),
+    -1.4em 0 0 hsla(var(--cv-hint-h), 95%, 60%, 0.07),
+    0 0 22px hsla(var(--cv-hint-h), 100%, 60%, 0.7);
+  animation: cv-hint-text var(--cv-hint-ms) both;
+}
+.cv-hint__icon {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.2em;
+  vertical-align: -0.08em;
+  color: hsl(var(--cv-hint-h), 100%, 68%);
+  filter: drop-shadow(0 0 10px hsla(var(--cv-hint-h), 100%, 60%, 0.9));
+}
+.cv-hint__icon svg { display: block; width: 100%; height: 100%; }
+.cv-hint__cat {
+  display: inline-block;
+  margin-left: 0.6em;
+  padding: 0.2em 0.55em 0.16em;
+  font-size: 0.42em;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  vertical-align: 0.55em;
+  color: hsl(var(--cv-hint-h), 100%, 72%);
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+}
+.cv-hint__cat:empty { display: none; }
+@keyframes cv-hint-strip {
+  0% { transform: translateY(-50%) rotate(-4deg) scaleY(0); }
+  6%, 93% { transform: translateY(-50%) rotate(-4deg) scaleY(1); }
+  100% { transform: translateY(-50%) rotate(-4deg) scaleY(0); }
+}
+@keyframes cv-hint-text {
+  0% { transform: translateX(-130vw) rotate(-4deg) skewX(-35deg); animation-timing-function: cubic-bezier(0.1, 0.9, 0.2, 1); }
+  10% { transform: translateX(-3vw) rotate(-4deg) skewX(-10deg); animation-timing-function: linear; }
+  88% { transform: translateX(3vw) rotate(-4deg) skewX(-10deg); animation-timing-function: cubic-bezier(0.8, 0, 0.9, 0.1); }
+  100% { transform: translateX(130vw) rotate(-4deg) skewX(-35deg); }
+}
+@keyframes cv-hint-glint {
+  0%, 12% { transform: translateX(-100%) skewX(-30deg); }
+  48%, 100% { transform: translateX(650%) skewX(-30deg); }
+}
+/* Simplified mode and reduced motion: the strip and the words just hold */
+.cv-hint--still .cv-hint__strip,
+.cv-hint--still .cv-hint__text { animation: none; }
+.cv-hint--still .cv-hint__text { transform: rotate(-4deg) skewX(-10deg); text-shadow: 0 0 22px hsla(var(--cv-hint-h), 100%, 60%, 0.7); }
+.cv-hint--still .cv-hint__strip::after { display: none; }

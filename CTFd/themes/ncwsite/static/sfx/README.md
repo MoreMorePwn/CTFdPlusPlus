@@ -51,6 +51,7 @@ the victory tracks measure about -16 LUFS integrated.
 | `spin_tick` | Each item/peg passing the pointer during the draw (throttled) | `knock-light.mp3` | reused, see `tab` |
 | `spin_land` | The draw stops on a category | `latch.mp3` | reused, see `toggle` |
 | `spin_reveal` | Chime right after it stops | `coins.mp3` | reused, see `stinger` |
+| `hint` | A speedrun hint mark released new hints (with the gold "Hint unlocked" strip) | `hint.mp3` | Supplied by the event organisers: leading silence trimmed, made mono, brought down to -14.4 LUFS (peak -1.5 dBFS; the original was 10 dB hotter and clipping) with a 150 ms fade-out. **Not CC0**: source and licence not recorded, see `CREDITS.txt`. Not built by `build_sfx.py` |
 | `spin_music` | The speedrun wheel's music: a pool of six 60 s tracks, one picked per spin and started part-way in so its drop lands with the wheel (drops, tempos and gains in `TRACKS`, `js/speedrun-wheel.js`). Only fetched once a speedrun event is running | `spin-music.mp3`, `spin-music-2.mp3` … `spin-music-6.mp3` | Supplied by the event organisers, unchanged. **Not CC0**: source and licence not recorded, see `CREDITS.txt`. Not built by `build_sfx.py` |
 | `dig` | Each pickaxe hit on the scoreboard mine when a solve comes in (random pick, pitched up as the swings speed up) | `dig-1..5.mp3` | `impactMining_000..004` (Impact Sounds) |
 | `win_riser` | Tension rising under the last swings | none: synthesized, so it can be any length | |

@@ -432,6 +432,11 @@
           t(420, 0.12, { vol: 0.1, to: 260 });
           n(0.05, { vol: 0.08, from: 2200, to: 900, q: 1.5 });
           break;
+        case "hint": // a lamp flickers on: two bright glints over a soft shimmer
+          t(1046.5, 0.25, { type: "triangle", vol: 0.06 });
+          t(1568, 0.35, { type: "triangle", vol: 0.05, at: 0.1 });
+          t(2093, 0.6, { type: "sine", vol: 0.03, at: 0.2 });
+          break;
         case "spin_reveal": // a bright chime for the drawn category
           t(988, 0.35, { type: "triangle", vol: 0.06 });
           t(1319, 0.4, { type: "triangle", vol: 0.05, at: 0.08 });
@@ -1535,6 +1540,45 @@
     });
   }
 
+  /* ----------------------------------------------------- speedrun hint --- */
+  // A hint mark released something (speedrun.js emits speedrun:hint). Its sound, and the
+  // category cut-in's thin cousin: a gold strip snaps open across the screen and
+  // "Hint 2 unlocked" (detail.label) whips through it (css/speedrun.css). Clicks go straight through.
+  // Hidden tab: the sound only. Simplified or reduced motion: the strip holds still.
+  const HINT_MS = 3000; // about the length of sfx/hint.mp3
+  const BULB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M12 2.5a6.2 6.2 0 0 0-3.7 11.2c.8.6 1.2 1.4 1.2 2.3v.5h5v-.5c0-.9.4-1.7 1.2-2.3A6.2 6.2 0 0 0 12 2.5z"/>' +
+    '<path d="M9.5 19.5h5"/><path d="M10.5 22h3"/><path d="M12 6.5a2.6 2.6 0 0 0-2.6 2.6"/></svg>';
+  let hintShown = null;
+  function hintDrops() {
+    window.addEventListener("speedrun:hint", e => {
+      const d = e.detail || {};
+      Sound.play("hint");
+      if (doc.hidden) return;
+      if (hintShown) hintShown.remove();
+      const word = d.label || "Hint unlocked";
+      const cat = d.category ? String(d.category) : "";
+      const el = doc.createElement("div");
+      el.className = "cv-hint" + (still() ? " cv-hint--still" : "");
+      el.setAttribute("aria-hidden", "true"); // speedrun.js tells screen readers
+      el.style.setProperty("--cv-hint-ms", HINT_MS + "ms");
+      // as big as a thin strip allows (7.5% of the height), smaller if the line is long
+      const chars = word.length + 0.45 * cat.length + 2;
+      const size = Math.max(18, Math.min(window.innerHeight * 0.075, (window.innerWidth * 0.9) / (0.56 * chars + 1.2)));
+      el.style.setProperty("--cv-hint-size", Math.round(size) + "px");
+      el.innerHTML = '<div class="cv-hint__strip"></div><div class="cv-hint__text"><i class="cv-hint__icon">' + BULB +
+        '</i><span class="cv-hint__word"></span><span class="cv-hint__cat"></span></div>';
+      el.querySelector(".cv-hint__word").textContent = word; // text, never markup
+      el.querySelector(".cv-hint__cat").textContent = cat;
+      doc.body.appendChild(el);
+      hintShown = el;
+      window.setTimeout(() => {
+        el.remove();
+        if (hintShown === el) hintShown = null;
+      }, HINT_MS + 100);
+    });
+  }
+
   /* -------------------------------------------------------------- boot --- */
   hookAttempts();
 
@@ -1552,6 +1596,7 @@
     if (Sound.audible()) Sound.loadFiles();
     Sound.bindUi();
     Sound.bindSpeedrun();
+    hintDrops();
     modeSwitch();
     shaft.init();
     splash.init();

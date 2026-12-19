@@ -442,6 +442,8 @@ def test_state_api_shape_and_no_leaks():
             "played",
             "spin",
             "next_hint_at",
+            "hints_released",
+            "latest_hint",
             "solve_bonuses",
             "version",
         }

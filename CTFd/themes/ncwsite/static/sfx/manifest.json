@@ -88,6 +88,7 @@
     "win-cash-2.mp3"
   ],
   "win_voice": "first-blood.mp3",
+  "hint": "hint.mp3",
   "spin_music": [
     "spin-music.mp3",
     "spin-music-2.mp3",
