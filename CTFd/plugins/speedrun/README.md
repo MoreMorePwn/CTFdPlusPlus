@@ -15,8 +15,11 @@ the last category's wave.
 * **Lead-in** (`L`): starts at `T - L`. The picker draws wave 1. Nothing is open.
 * **Wave** (`y`): only the drawn category is visible and solvable. When the
   wave closes, the category is hidden and closed for good.
-* **Rest** (`z`): the picker draws the next category as soon as the rest
-  starts. Nothing is open.
+* **Rest** (`z`): the picker draws the next category `draw_seconds` (default
+  120) before the next wave opens, so players don't know it for most of the
+  rest. A rest no longer than that draws as soon as it starts. Until the draw
+  the state has `draw_at` (when it starts) and no upcoming category, and the
+  banner reads "Category drawn in 7:50". Nothing is open.
 * **Ended**: there are no eligible categories left at the end of a wave. You
   see "Event over" and the final scoreboard. Nothing can be solved.
 
@@ -111,10 +114,10 @@ The public state exposes `solve_bonuses` so the UI can show "1st solve +50".
 |---|---|
 | schedule `{start_at}` | Sets `T` (ISO 8601 or unix ms, in the future and within a year). Refused when no category is eligible. Only works while idle or scheduled. If `T - L` has already passed, the lead-in starts now. |
 | start | The lead-in starts now and wave 1 opens at `now + L`. Refused when no category is eligible. |
-| pass | Ends the current phase now and moves to the next one. While scheduled, the lead-in starts now. While paused, it resumes first. |
+| pass | Ends the current phase now and moves to the next one. While scheduled, the lead-in starts now. While paused, it resumes first. In a rest before its draw, it skips to the draw instead: the picker spins now and the wave opens `draw_seconds` later (pass again to open it at once). |
 | pause / resume | Freezes the phase clock **and** hint marks. On resume, the current phase start and end move later by the paused duration. While paused, **everything is hidden** from players, exactly like a rest: the challenge list is empty, and detail, attempts, files, hints and unlocks return 404. Admins are unaffected. |
 | extend `{seconds}` | Pushes the current phase end back. While scheduled, it moves `T`. |
-| force `{category}` | During a wave, before the start, or while scheduled, the next spin lands on that category. During a lead-in or rest, the already revealed category is replaced and a new spin starts now. The category must be in the pool: not played yet, not excluded, and with drawable challenges. |
+| force `{category}` | During a wave, before the start, while scheduled, or in a rest before its draw, the next spin lands on that category. During a lead-in or rest whose category was already revealed, it is replaced and a new spin starts now. The category must be in the pool: not played yet, not excluded, and with drawable challenges. |
 | reset | Back to idle. Clears the schedule, the played list and the current wave. Solves are untouched. |
 | game_mode `{mode}` | Switches between `jeopardy` and `speedrun`. |
 
@@ -143,7 +146,7 @@ The public state exposes `solve_bonuses` so the UI can show "1st solve +50".
 * `speedrun_settings` (JSON):
 
 ```json
-{"wave_seconds": 1800, "rest_seconds": 300, "lead_in_seconds": 120,
+{"wave_seconds": 1800, "rest_seconds": 300, "lead_in_seconds": 120, "draw_seconds": 120,
  "overrides": {"Crypto": {"wave_seconds": 2400, "rest_seconds": null}},
  "excluded_categories": [], "hint_marks": [600, 1200, 1800],
  "spin_duration_ms": 6000, "disable_fast_solve_detector": true,

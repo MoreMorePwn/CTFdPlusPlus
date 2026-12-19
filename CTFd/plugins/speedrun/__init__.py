@@ -37,7 +37,7 @@ def load(app):
     # game_mode is a runtime setting, so the player UI is always injected and
     # hides itself while the event runs in jeopardy mode.
     # ?v= busts the hour-long browser cache of plugin assets when speedrun.js changes.
-    register_plugin_script("/plugins/speedrun/assets/speedrun.js?v=6")
+    register_plugin_script("/plugins/speedrun/assets/speedrun.js?v=7")
     register_plugin_stylesheet("/plugins/speedrun/assets/speedrun.css")
 
     register_challenge_gate(challenge_gate, app=app)

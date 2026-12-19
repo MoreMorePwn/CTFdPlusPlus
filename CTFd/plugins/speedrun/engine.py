@@ -185,6 +185,21 @@ def _spin(row, settings, at, pool=None):
     return True
 
 
+def _draw_pending(row):
+    """A rest whose next category is not drawn yet."""
+    return row.phase == "rest" and not row.upcoming_category
+
+
+def _draw_at(row, settings):
+    """When a rest draws: ``draw_seconds`` before the next wave opens, or as soon as
+    a shorter rest starts. Follows pauses, extends and passes, since it is read off
+    the phase's current start and end."""
+    return max(
+        row.phase_started_at,
+        row.phase_ends_at - _seconds(settings["draw_seconds"]),
+    )
+
+
 def _end(row, at):
     row.status = "ended"
     row.phase = "ended"
@@ -242,13 +257,18 @@ def _close_wave(row, settings, at):
     row.phase_started_at = at
     row.phase_ends_at = at + _seconds(rest_seconds_after(settings, finished))
     row.pauses = []
-    _spin(row, settings, at, pool=pool)
+    row.upcoming_category = None
+    _clear_spin(row)
+    if _draw_at(row, settings) <= at:
+        _spin(row, settings, at, pool=pool)
 
 
 def _next_boundary(row, settings):
     if row.status == "scheduled" and row.start_at is not None:
         return row.start_at - _seconds(settings["lead_in_seconds"])
     if row.status == "running" and row.phase in ACTIVE_PHASES:
+        if _draw_pending(row):
+            return _draw_at(row, settings)
         return row.phase_ends_at
     return None
 
@@ -262,6 +282,9 @@ def _step(row, settings):
     boundary = _next_boundary(row, settings)
     if row.status == "scheduled":
         _enter_lead_in(row, settings, boundary)
+    elif _draw_pending(row):
+        if not _spin(row, settings, boundary):
+            _end(row, boundary)
     elif row.phase in ("lead_in", "rest"):
         _open_wave(row, settings, boundary)
     elif row.phase == "wave":
@@ -586,6 +609,12 @@ def serialize(snap, admin=False):
         "played": list(played),
         "spin": spin,
         "next_hint_at": to_ms(next_hint_at(snap)),
+        # a rest whose category is not drawn yet: when the draw starts
+        "draw_at": (
+            to_ms(_draw_at(snap, settings))
+            if _draw_pending(snap) and snap.status in ("running", "paused")
+            else None
+        ),
         # how many of the wave's hints are out, and the highest hint number among them
         "hints_released": None if released is None else len(released),
         "latest_hint": max((n for _, n in released or ()), default=None),
@@ -703,6 +732,15 @@ def _action_pass(payload, now):
             raise ActionError("Nothing to pass: the run is not active")
         if row.status == "paused":
             _resume_bookkeeping(row, now)
+        if _draw_pending(row):
+            # A rest before its draw skips to the draw: it starts now and the wave
+            # opens draw_seconds later (or sooner if the rest ends sooner).
+            row.phase_ends_at = min(
+                row.phase_ends_at, now + _seconds(settings["draw_seconds"])
+            )
+            if not _spin(row, settings, now):
+                _end(row, now)
+            return
         row.phase_ends_at = now
         if row.phase == "lead_in":
             row.start_at = now
@@ -768,7 +806,11 @@ def _action_force(payload, now):
             raise ActionError(
                 f"{category} is not available (already played, excluded or no visible challenges)"
             )
-        if row.status in ("running", "paused") and row.phase in ("lead_in", "rest"):
+        if (
+            row.status in ("running", "paused")
+            and row.phase in ("lead_in", "rest")
+            and row.upcoming_category
+        ):
             # The upcoming category was already revealed: re-spin onto it now.
             row.forced_next = category
             _spin(row, settings, now, pool=pool)

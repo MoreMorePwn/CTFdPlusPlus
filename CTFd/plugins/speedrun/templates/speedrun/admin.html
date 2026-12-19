@@ -199,6 +199,14 @@
 						<small class="form-text text-muted" data-sra-secs="sra-set-rest"></small>
 					</div>
 					<div class="col-sm-6 col-xl-3 form-group">
+						<label for="sra-set-draw">Draw before each wave</label>
+						<div class="input-group">
+							<input type="number" class="form-control" id="sra-set-draw" min="0" step="any" required aria-describedby="sra-draw-help">
+							<div class="input-group-append"><span class="input-group-text">min</span></div>
+						</div>
+						<small class="form-text text-muted"><span data-sra-secs="sra-set-draw"></span> <span id="sra-draw-help">A rest keeps the next category secret until this long before its wave opens. A shorter rest draws as soon as it starts. Wave 1 is drawn at the start of the lead-in.</span></small>
+					</div>
+					<div class="col-sm-6 col-xl-3 form-group">
 						<label for="sra-set-spin">Draw animation</label>
 						<div class="input-group">
 							<input type="number" class="form-control" id="sra-set-spin" min="0" max="120" step="0.5" required>
@@ -368,5 +376,5 @@
 {% endblock %}
 
 {% block scripts %}
-	<script defer src="{{ request.script_root }}/plugins/speedrun/assets/admin.js"></script>
+	<script defer src="{{ request.script_root }}/plugins/speedrun/assets/admin.js?v=2"></script>
 {% endblock %}

@@ -245,6 +245,103 @@ def test_extend_current_phase():
     destroy_ctfd(app)
 
 
+def test_long_rest_draws_draw_seconds_before_the_wave():
+    """A rest longer than draw_seconds keeps the next category secret until
+    draw_seconds before its wave; pause and extend move the draw with the rest."""
+    app = make_app(
+        lead_in_seconds=0, wave_seconds=100, rest_seconds=600, draw_seconds=120
+    )
+    with app.app_context(), clock() as frozen:
+        for c in ("A", "B", "C"):
+            gen_category(app.db, c, n=1)
+        admin = login_as_user(app, "admin")
+        admin_action(admin, "start")
+
+        move(frozen, 100)  # rest 1: 100 -> 700, draw at 580
+        s = state(admin)
+        assert s["phase"] == "rest" and s["phase_ends_at"] == ms(700)
+        assert s["upcoming_category"] is None and s["spin"] is None
+        assert s["draw_at"] == ms(580)
+
+        admin_action(admin, "pause")
+        move(frozen, 200)
+        s = admin_action(admin, "resume").get_json()["data"]  # 100 s paused
+        assert s["phase_ends_at"] == ms(800) and s["draw_at"] == ms(680)
+        admin_action(admin, "extend", {"seconds": 20})
+        assert state(admin)["draw_at"] == ms(700)
+
+        move(frozen, 699)
+        assert state(admin)["upcoming_category"] is None
+        move(frozen, 750)  # read late: the draw is still dated at 700
+        s = state(admin)
+        assert s["spin"]["started_at"] == ms(700) and s["draw_at"] is None
+        assert s["upcoming_category"] in ("B", "C")
+        assert s["spin"]["category"] == s["upcoming_category"]
+
+        move(frozen, 820)
+        s = state(admin)
+        assert s["phase"] == "wave" and s["wave"]["index"] == 2
+        assert s["phase_started_at"] == ms(820)
+    destroy_ctfd(app)
+
+
+def test_short_rest_or_late_read_still_draws_once():
+    """A rest no longer than draw_seconds draws at its start; a long rest read only
+    after it ended still draws (at the scheduled time) and opens the wave."""
+    app = make_app(
+        lead_in_seconds=0, wave_seconds=100, rest_seconds=300, draw_seconds=120
+    )
+    with app.app_context(), clock() as frozen:
+        for c in ("A", "B", "C"):
+            gen_category(app.db, c, n=1)
+        admin = login_as_user(app, "admin")
+        admin_action(admin, "start")
+        first = state(admin)["wave"]["category"]
+        move(frozen, 450)  # rest 100 -> 400 (draw 280) passed unread: wave 2 open
+        s = state(admin)
+        assert s["phase"] == "wave" and s["wave"]["index"] == 2
+        assert s["wave"]["category"] not in (None, first)
+        assert s["phase_started_at"] == ms(400)
+
+        r = admin.patch("/api/v1/speedrun/admin/settings", json={"draw_seconds": 900})
+        assert r.status_code == 200, r.get_json()
+        move(frozen, 500)  # rest 2 (500 -> 800) is shorter than 900 s: drawn at once
+        s = state(admin)
+        assert s["phase"] == "rest" and s["spin"]["started_at"] == ms(500)
+        assert s["draw_at"] is None
+    destroy_ctfd(app)
+
+
+def test_pass_and_force_before_the_draw():
+    """Before a rest's draw, pass skips to the draw (the wave then opens
+    draw_seconds later) and force sets the category the draw will land on."""
+    app = make_app(
+        lead_in_seconds=0, wave_seconds=100, rest_seconds=600, draw_seconds=120
+    )
+    with app.app_context(), clock() as frozen:
+        for c in ("A", "B", "C", "D"):
+            gen_category(app.db, c, n=1)
+        admin = login_as_user(app, "admin")
+        admin_action(admin, "force", {"category": "A"})
+        admin_action(admin, "start")
+
+        move(frozen, 150)  # rest 1, draw at 580
+        s = admin_action(admin, "force", {"category": "C"}).get_json()["data"]
+        assert s["forced_next"] == "C" and s["upcoming_category"] is None
+        s = admin_action(admin, "pass").get_json()["data"]
+        assert s["phase"] == "rest" and s["upcoming_category"] == "C"
+        assert s["spin"]["started_at"] == ms(150) and s["phase_ends_at"] == ms(270)
+        s = admin_action(admin, "pass").get_json()["data"]  # again: the wave opens now
+        assert s["phase"] == "wave" and s["wave"]["category"] == "C"
+
+        move(frozen, 260)  # wave 2 ended at 250; rest 2: 250 -> 850, draw at 730
+        s = admin_action(admin, "pause").get_json()["data"]
+        s = admin_action(admin, "pass").get_json()["data"]  # paused: resumes first
+        assert s["status"] == "running" and s["spin"]["started_at"] == ms(260)
+        assert s["phase_ends_at"] == ms(380)
+    destroy_ctfd(app)
+
+
 def test_pass_ends_phase_now():
     app = make_app(lead_in_seconds=60, wave_seconds=100, rest_seconds=30)
     with app.app_context(), clock() as frozen:
@@ -442,6 +539,7 @@ def test_state_api_shape_and_no_leaks():
             "played",
             "spin",
             "next_hint_at",
+            "draw_at",
             "hints_released",
             "latest_hint",
             "solve_bonuses",

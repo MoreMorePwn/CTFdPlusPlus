@@ -213,8 +213,9 @@ track is decoded.
   and each track's drop is its earliest strong one after 13.4 s, so the music
   starts near the beginning (0.6 to 12 s in). Spins shorter than the drop
   (14 to 25.5 s, depending on the track) play straight through; longer ones
-  repeat the two bars before the drop. The wheel pulses on the picked track's beat. Keep the rest between waves
-  (and the lead-in) longer than the spin plus about 7 s for the result.
+  repeat the two bars before the drop. The wheel pulses on the picked track's beat. Keep the
+  *draw before each wave* setting (a rest draws that long before its wave; 120 s by default)
+  and the lead-in longer than the spin plus about 7 s for the result.
 - **Motion**: it leaves at about 3,600 degrees a second, blurs and drops its
   labels while it is a blur, and slows into a crawl.
 - **Landing**: always a hair inside the drawn category, right next to a peg:

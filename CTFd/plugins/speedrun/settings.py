@@ -14,6 +14,9 @@ DEFAULTS = {
     "wave_seconds": 1800,
     "rest_seconds": 300,
     "lead_in_seconds": 120,
+    # A rest draws the next category this long before its wave opens (a shorter
+    # rest draws as soon as it starts)
+    "draw_seconds": 120,
     "overrides": {},
     "excluded_categories": [],
     "hint_marks": [600, 1200, 1800],
@@ -99,6 +102,7 @@ def _validate(settings):
         "wave_seconds": _int(settings["wave_seconds"], "wave_seconds", 1),
         "rest_seconds": _int(settings["rest_seconds"], "rest_seconds", 0),
         "lead_in_seconds": _int(settings["lead_in_seconds"], "lead_in_seconds", 0),
+        "draw_seconds": _int(settings["draw_seconds"], "draw_seconds", 0),
         "spin_duration_ms": _int(
             settings["spin_duration_ms"], "spin_duration_ms", 0, 120000
         ),

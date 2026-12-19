@@ -476,7 +476,10 @@
       if (st.status === "scheduled" || !st.phase) return "Waiting for the lead-in";
       if (st.phase === "lead_in") return "Lead-in — drawing wave 1" + total;
       if (st.phase === "wave") return "Wave " + w.index + total + " — " + (w.category || "?");
-      if (st.phase === "rest") return "Rest — next: " + (st.upcoming_category || "spinning");
+      if (st.phase === "rest") {
+        if (st.upcoming_category) return "Rest — next: " + st.upcoming_category;
+        return st.draw_at != null ? "Rest — next category drawn at " + when(st.draw_at) : "Rest — next: spinning";
+      }
       return st.phase;
     }
 
@@ -806,6 +809,7 @@
       $("sra-set-lead").value = minutes(s.lead_in_seconds);
       $("sra-set-wave").value = minutes(s.wave_seconds);
       $("sra-set-rest").value = minutes(s.rest_seconds);
+      $("sra-set-draw").value = minutes(s.draw_seconds != null ? s.draw_seconds : 120);
       $("sra-set-spin").value = s.spin_duration_ms != null ? s.spin_duration_ms / 1000 : "";
       $("sra-fastsolve").checked = !!s.disable_fast_solve_detector;
       // Older backends have no solve_bonuses: hide the inputs rather than send an unknown key.
@@ -814,7 +818,7 @@
       Array.prototype.forEach.call(document.querySelectorAll("[data-sra-bonus]"), function (input) {
         input.value = hasBonus ? Number(s.solve_bonuses[Number(input.getAttribute("data-sra-bonus"))]) || 0 : 0;
       });
-      ["sra-set-lead", "sra-set-wave", "sra-set-rest"].forEach(secsHint);
+      ["sra-set-lead", "sra-set-wave", "sra-set-rest", "sra-set-draw"].forEach(secsHint);
 
       var marks = $("sra-marks");
       marks.textContent = "";
@@ -877,7 +881,7 @@
       out.textContent = input.value !== "" && isFinite(n) ? "= " + Math.round(n * 60) + " s" : "";
     }
 
-    ["sra-set-lead", "sra-set-wave", "sra-set-rest"].forEach(function (id) {
+    ["sra-set-lead", "sra-set-wave", "sra-set-rest", "sra-set-draw"].forEach(function (id) {
       $(id).addEventListener("input", function () {
         secsHint(id);
       });
@@ -940,10 +944,11 @@
         lead_in_seconds: seconds($("sra-set-lead")),
         wave_seconds: seconds($("sra-set-wave")),
         rest_seconds: seconds($("sra-set-rest")),
+        draw_seconds: seconds($("sra-set-draw")),
         disable_fast_solve_detector: $("sra-fastsolve").checked,
       };
-      ["lead_in_seconds", "wave_seconds", "rest_seconds"].forEach(function (k) {
-        if (out[k] == null) throw new Error("Lead-in, wave and rest lengths are required.");
+      ["lead_in_seconds", "wave_seconds", "rest_seconds", "draw_seconds"].forEach(function (k) {
+        if (out[k] == null) throw new Error("Lead-in, wave, rest and draw times are required.");
       });
       if (out.wave_seconds < 1) throw new Error("A wave must last at least one second.");
       var spin = Number($("sra-set-spin").value);

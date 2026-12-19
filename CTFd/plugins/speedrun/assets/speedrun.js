@@ -54,6 +54,7 @@
     scoreboard: "See the scoreboard",
     spinning: "drawing…",
     drawIn: "Category drawn in",
+    undrawn: "drawn soon",
     opensIn: "opens in",
     opensAt: "Wave 1 opens at {time}",
     spinFor: "Drawing the category for wave {n}",
@@ -237,7 +238,7 @@
 
   // Boundaries the poller should be precise around.
   function boundaries(st) {
-    var list = [st.phase_ends_at, st.lead_in_at, st.start_at, st.next_hint_at];
+    var list = [st.phase_ends_at, st.lead_in_at, st.start_at, st.next_hint_at, st.draw_at];
     if (st.spin) list.push(st.spin.started_at, spinEnd(st.spin));
     return list.filter(function (x) {
       return typeof x === "number";
@@ -518,7 +519,10 @@
     } else if (st.phase === "rest") {
       out.chip = S.rest;
       var nx = revealedUpcoming(st);
-      out.label = cap(S.next) + ": " + (nx || S.spinning);
+      // draw_at: the next category is drawn later in the rest (draw_seconds before the wave)
+      var dr = st.draw_at != null && !nx ? until(st, st.draw_at) : 0;
+      out.label = cap(S.next) + ": " + (nx || (dr > 0 ? S.undrawn : S.spinning));
+      if (dr > 0) out.meta = esc(S.drawIn) + ' <span class="sr-banner__num">' + fmt(dr) + "</span>";
     }
     if (isPaused) {
       out.paused = true;
@@ -676,6 +680,7 @@
       };
     }
     var up = revealedUpcoming(st);
+    var draw = st.draw_at != null && !up ? until(st, st.draw_at) : 0;
     var nextIndex = st.phase === "rest" ? (w.index || 0) + 1 : w.index || 1;
     var kicker =
       st.phase === "rest"
@@ -684,8 +689,9 @@
     return {
       mod: st.phase === "rest" ? "rest" : "lead_in",
       kicker: kicker,
-      title: up ? cap(S.next) + ": " + up : S.choosing,
-      timer: cap(S.opensIn) + " " + fmt(until(st, st.phase_ends_at)),
+      title: up ? cap(S.next) + ": " + up : draw > 0 ? cap(S.next) + ": " + S.undrawn : S.choosing,
+      timer:
+        (draw > 0 ? S.drawIn + " " + fmt(draw) + " \u00b7 " : "") + cap(S.opensIn) + " " + fmt(until(st, st.phase_ends_at)),
       text: st.phase === "rest" ? sub(S.emptyRestText, { k: w.index || "" }) : S.emptyLeadText,
     };
   }
