@@ -96,4 +96,10 @@ class ScoreboardDetail(Resource):
         count = max(1, min(count, 50))
         bracket_id = request.args.get("bracket_id")
         response = get_scoreboard_detail(count=count, bracket_id=bracket_id)
-        return {"success": True, "data": response}
+        # The freeze time (unix seconds, or None), so live boards polling this (ncwsite's
+        # mine) go still when it passes, even when it was set after they loaded.
+        return {
+            "success": True,
+            "data": response,
+            "freeze": get_config("freeze") or None,
+        }

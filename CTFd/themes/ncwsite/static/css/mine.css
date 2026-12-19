@@ -338,3 +338,10 @@
 }
 html.cv-simple .cv-mine__live::before, html.cv-simple .cv-mine__pit::after, html.cv-simple .cv-lane__hole::after,
 html.cv-simple .cv-lane__sprite, html.cv-simple .cv-lane__pick, html.cv-simple .cv-lane__gems .cv-gem.is-new { animation: none !important; }
+
+/* Scoreboard frozen (js/mine.js): a still picture. No idle loops, no transitions, and
+   the "Live" dot becomes a steady ice-blue "Frozen". */
+.cv-mine--frozen .cv-mine__live::before, .cv-mine--frozen .cv-mine__pit::after, .cv-mine--frozen .cv-lane__hole::after,
+.cv-mine--frozen .cv-lane__sprite, .cv-mine--frozen .cv-lane__pick, .cv-mine--frozen .cv-lane__gems .cv-gem { animation: none !important; }
+.cv-mine--frozen, .cv-mine--frozen * { transition: none !important; }
+.cv-mine--frozen .cv-mine__live::before { background: #8fd3ff; box-shadow: 0 0 8px rgba(143, 211, 255, 0.8); }

@@ -130,6 +130,8 @@ def test_top_10():
                         "user_id": 2,
                         "team_id": None,
                         "value": 100,
+                        "challenge_name": "chal_name",
+                        "category": "chal_category",
                     },
                     {
                         "date": "2017-10-04T03:25:45Z",
@@ -138,6 +140,8 @@ def test_top_10():
                         "user_id": 2,
                         "team_id": None,
                         "value": 100,
+                        "challenge_name": "chal_name",
+                        "category": "chal_category",
                     },
                 ],
             },
@@ -156,6 +160,8 @@ def test_top_10():
                         "user_id": 3,
                         "team_id": None,
                         "value": 100,
+                        "challenge_name": "chal_name",
+                        "category": "chal_category",
                     }
                 ],
             },
@@ -180,6 +186,8 @@ def test_top_10():
                         "user_id": 3,
                         "team_id": None,
                         "value": 100,
+                        "challenge_name": "chal_name",
+                        "category": "chal_category",
                     }
                 ],
             },

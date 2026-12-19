@@ -32,8 +32,9 @@
         "tier_mega": _("Mega find!"),
         "tier_bonus": _("Bonus!"),
         "tier_blood": _("First blood!"),
+        "frozen": _("Frozen"),
       } -%}
-      <section class="cv-slab cv-mine" id="cv-mine" x-ignore hidden data-strings="{{ mine_strings | tojson | forceescape }}">
+      <section class="cv-slab cv-mine" id="cv-mine" x-ignore hidden data-freeze="{{ get_config('freeze') or '' }}" data-strings="{{ mine_strings | tojson | forceescape }}">
         <header class="cv-mine__head">
           <p class="cv-kicker">{% trans %}The dig{% endtrans %} <span class="cv-mine__live">{% trans %}Live{% endtrans %}</span></p>
           {#- One-click switch for the theme's sound effects (same setting as the navbar's volume menu). -#}
@@ -87,10 +88,10 @@
 
 {% block stylesheets %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='ncwsite', path='css/mine.css', v='9') }}">
+  <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='ncwsite', path='css/mine.css', v='10') }}">
 {% endblock %}
 
 {% block scripts %}
   {{ Assets.js("assets/js/scoreboard.js") }}
-  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/mine.js', v='10') }}" defer></script>
+  <script src="{{ url_for('views.themes_beta', theme='ncwsite', path='js/mine.js', v='12') }}" defer></script>
 {% endblock %}

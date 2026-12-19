@@ -184,6 +184,14 @@ default).
   of shafts, the polling interval in milliseconds, or how many accounts are requested.
 - In Simplified mode and with `prefers-reduced-motion` the mine still updates but
   jumps to the new state, with no win screen. On narrow screens the pit scrolls sideways.
+- **Freeze**: once the scoreboard freeze time passes, the mine stops moving for
+  everyone: no win screens, sounds, count-ups, sparkles or dig-in, and no idle
+  motion (miners, pickaxes, lamps, ore glow). The "Live" badge turns into a steady
+  ice-blue "Frozen". The freeze time comes with the page and with every poll (the
+  `freeze` field of `/api/v1/scoreboard/top/<n>`), and the page uses the server's
+  clock, so a freeze set, moved or cleared while the page is open takes effect within
+  a second of its time (or at the next poll if it was set after that time). Scores
+  still change silently if a solve dated before the freeze arrives late.
 - The miners are built from the sticker art by `tools/build_mine_sprites.py`
   (needs Pillow); gems, pickaxe and rock are inline SVG and CSS.
 

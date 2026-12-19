@@ -20,6 +20,11 @@
  *
  * Without GSAP, with prefers-reduced-motion or in "Simplified" mode the mine
  * still updates; it just jumps to the new state.
+ *
+ * Scoreboard freeze (data-freeze and each poll's "freeze": the admin's freeze time): from that moment the mine is
+ * a still picture for everyone, admins included. No win screens, sounds, count-ups,
+ * sparkles or dig-in, and no idle motion (css: .cv-mine--frozen); "Live" turns to
+ * "Frozen". It still repaints whatever the API returns, which is frozen as well.
  */
 (function () {
   "use strict";
@@ -39,6 +44,14 @@
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   const gsap = () => window.gsap;
   const still = () => !gsap() || reduce.matches || root.classList.contains("cv-simple");
+  // Frozen: now (server time, from the Date header of each poll, so a visitor's wrong
+  // clock does not matter) is past the freeze. The freeze time comes with the page and
+  // again with every poll, so one set, moved or cleared later is picked up within a poll.
+  // quiet(): nothing may move.
+  let freezeAt = (Number(el.dataset.freeze) || 0) * 1000;
+  let skew = 0;
+  const frozen = () => freezeAt > 0 && Date.now() + skew >= freezeAt;
+  const quiet = () => still() || frozen();
   const sound = (name, opts) => { const c = window.CAVE; if (c && c.sound) c.sound.play(name, opts); };
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -253,7 +266,7 @@
     const from = lane.shownScore;
     lane.shownScore = score;
     if (lane.tween) { lane.tween.kill(); lane.tween = null; }
-    if (!animate || from == null || from === score || still()) { lane.score.textContent = String(score); return; }
+    if (!animate || from == null || from === score || quiet()) { lane.score.textContent = String(score); return; }
     const box = { v: from };
     lane.tween = gsap().to(box, { v: score, duration: 0.9, ease: "power2.out", onUpdate: () => { lane.score.textContent = String(Math.round(box.v)); } });
   }
@@ -348,7 +361,7 @@
       setTimeout(() => lane.node.remove(), 450);
     });
 
-    const intro = o.intro && !still();
+    const intro = o.intro && !quiet();
     model.shown.forEach((row, index) => {
       const made = !lanes.has(row.id);
       const lane = lanes.get(row.id) || makeLane(row);
@@ -963,6 +976,7 @@
       const lastOf = new Map();
       acts.forEach(ev => lastOf.set(ev.id, ev));
       for (const ev of acts) {
+        if (frozen()) break; // the freeze started mid-backlog: the rest just lands
         const lane = lanes.get(ev.id);
         const row = next.shown[index.get(ev.id)];
         // The lane keeps its old column until every find is shown; depth, gems and score land with its last gem.
@@ -971,8 +985,8 @@
         await strike(lane, ev, tierOf(ev.item, next), speed);
       }
       music.stop();
-      await wait(350);
-      paint(next, { count: true, sparkle: true });
+      if (!frozen()) await wait(350);
+      paint(next, { count: true, sparkle: !quiet() });
     } finally {
       music.stop();
       model = next;
@@ -995,21 +1009,38 @@
       remember(next);
       return;
     }
-    if (events.length && !still() && !document.hidden) { show(next, events); return; }
-    paint(next, { count: true, sparkle: !still() });
+    if (events.length && !quiet() && !document.hidden) { show(next, events); return; }
+    paint(next, { count: true, sparkle: !quiet() });
     model = next;
     remember(next);
     if (changed) refreshTable();
   }
 
+  // The "Live" badge reads "Frozen" (steady, no pulse) once the freeze starts.
+  const liveEl = el.querySelector(".cv-mine__live");
+  const liveText = liveEl ? liveEl.textContent : "";
+  function markFrozen() {
+    const on = frozen();
+    if (el.classList.contains("cv-mine--frozen") === on) return;
+    el.classList.toggle("cv-mine--frozen", on);
+    if (liveEl) liveEl.textContent = on ? say("frozen", "Frozen") : liveText;
+  }
+
   function poll() {
     if (busy) return;
     fetch((init.urlRoot || "") + "/api/v1/scoreboard/top/" + cfg.fetch, { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then(r => (r.ok ? r.text() : Promise.reject(r.status)))
+      .then(r => {
+        const date = Date.parse(r.headers.get("Date") || "");
+        if (date) skew = date - Date.now();
+        return r.ok ? r.text() : Promise.reject(r.status);
+      })
       .then(text => {
         const body = JSON.parse(text);
+        if (body && "freeze" in body) freezeAt = (Number(body.freeze) || 0) * 1000;
+        markFrozen();
         if (busy || !body || !body.success) return;
-        take(body.data, text);
+        // compare the standings only: the freeze field is not a change on the board
+        take(body.data, JSON.stringify(body.data));
       })
       .catch(() => { /* scores hidden, offline, or a bad response: keep what is on screen */ });
   }
@@ -1023,13 +1054,16 @@
   });
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+  markFrozen();
+  setInterval(markFrozen, 1000); // the freeze can start between two polls
   poll();
   setInterval(() => { if (!document.hidden) poll(); }, cfg.poll);
 
   // For demos and tests. poll() forces a refresh; preview("blood" | "mega" | "big" | "nice" |
   // "bonus", lane) plays that win screen on a shaft (0 = the leader) without a real solve.
+  // Not while frozen.
   function preview(key, laneIndex) {
-    if (!model || busy || still() || !TIERS[key]) return false;
+    if (!model || busy || quiet() || !TIERS[key]) return false;
     const row = model.shown[laneIndex || 0];
     const lane = row && lanes.get(row.id);
     if (!lane) return false;
@@ -1040,5 +1074,5 @@
     strike(lane, ev, key, 1).then(() => { music.stop(); busy = false; });
     return true;
   }
-  window.CAVE_MINE_API = { poll, preview, state: () => model };
+  window.CAVE_MINE_API = { poll, preview, state: () => model, frozen };
 })();
